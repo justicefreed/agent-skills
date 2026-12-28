@@ -188,11 +188,14 @@ while its commit/push reviews stay on. `scripts/link-skills.sh` keeps the instal
   profile fits, fall back to `../delegation.md`'s archetype catalog **and tell the user you fell
   back**. A profile is launch configuration only — never record it as a worker's current state,
   because `RETUNE` can have changed it since.
-- **Effort dials are provider-dependent.** Anthropic-family models expose thinking options; Cursor-
-  hosted models report none. An archetype's effort is a policy level: when its selected catalogue
-  model maps that level to an option, pass the exact `thinkingOptionId` `orch open` prints. The
-  spawn guard rejects omission or mismatch, because provider defaults can be higher than policy.
-  An archetype's "model and effort" collapses to model alone where no option is declared.
+- **Effort dials are model- and host-dependent.** `list_models` reports thinking options for
+  Claude and for Cursor-hosted models, and a host's default can differ from the maker's (`rungs.md`,
+  *Effort defaults*). An archetype's effort is a policy level: when its selected catalogue model maps
+  that level to an option, pass the exact `thinkingOptionId` `orch open` prints. The spawn guard
+  rejects omission or mismatch. An archetype's "model and effort" collapses to model alone where no
+  option is declared.
+- **Cross-family work is spawned here**, not through a harness's native subagents (`rungs.md`,
+  *Reviewing*).
 - **Session-name mapping is undocumented.** A worker's agent id does not reveal its harness session
   name, and the mapping is needed for native messaging. Have each worker report its own session name
   in its first message and record it at dispatch.

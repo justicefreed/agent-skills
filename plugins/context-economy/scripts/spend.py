@@ -440,6 +440,93 @@ def excluded_lineages(options: Dict[str, Any], name: Optional[str]) -> set:
             or (str(row.get("id", "")).lower() + "-").startswith(wanted + "-")} or {wanted}
 
 
+def family_names(value: Any) -> List[str]:
+    """One author input -- a name, a list, or a comma list -- as names."""
+    items = value if isinstance(value, list) else [value]
+    return [name.strip() for item in items if item is not None
+            for name in str(item).split(",") if name.strip()]
+
+
+def author_lineages(options: Dict[str, Any], names: Any) -> set:
+    """The union of what each named author rules out.
+
+    An author is often pasted as it was spawned (`claude/claude-sonnet-5-6`, a
+    route name, a `[1m]` variant) or is a model the option map does not list.
+    Matching nothing would hand the author's own lineage back.
+    """
+    known = {lineage_of(row) for row in options["models"]}
+    registry = default_rates().registry
+    found: set = set()
+    for name in family_names(names):
+        text = re.sub(r"\[[^\]]*\]$", "", name)
+        bare = text.split("/", 1)[-1]
+        resolved = registry.resolve_route_name(text) or registry.resolve_route_name(bare)
+        model = (resolved[1] if resolved else bare).lower()
+        lineages = excluded_lineages(options, model)
+        head = model.split("-")[0]
+        found |= {head} if head in known and not lineages & known else lineages
+    return found
+
+
+def archetype_position(name: str, policy: Dict[str, Any]) -> str:
+    """An unreadable position is refused: read as `primary` it would drop the
+    author exclusion silently."""
+    positions = pricing_module().ARCHETYPE_POSITIONS
+    position = policy.get("position", "primary")
+    if "requires_exclude_family" in policy or position not in positions:
+        raise SpendError("archetype %r must declare position as one of %s "
+                         "(requires_exclude_family is no longer read)"
+                         % (name, ", ".join(positions)))
+    return position
+
+
+def rank_models(options: Dict[str, Any], rung: str, rows: List[Dict[str, Any]],
+                position: str = "primary", authors: Any = (),
+                waived: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Order a rung's usable candidates for an archetype position.
+
+    `rows` carry `model` and are already filtered to what can be spawned;
+    `authors` is a set of lineages. Position orders lineages, then the rung's
+    `preferences` order models within one. Authors' lineages are dropped;
+    `waived` (--same-family-ok) admits them again, behind every independent
+    row. The notes say whatever a caller must not learn only from the spawn.
+    """
+    lineages = {row["id"]: lineage_of(row) for row in options["models"]}
+    ordered = sorted(rows, key=lambda row: _preference_rank(options, rung, row["model"]))
+    selected = [row for row in ordered if lineages[row["model"]] not in authors]
+    notes: List[str] = []
+    if position != "primary" and authors:
+        unknown = sorted(set(authors) - set(lineages.values()))
+        if unknown:
+            notes.append("no catalogue lineage matches author %s, so nothing is excluded "
+                         "for it" % ", ".join(unknown))
+        order = [name for name in options.get("lineage_order") or []
+                 if name not in authors]
+        if not order and selected:
+            notes.append("every ordered lineage authored this work, so there is no %s "
+                         "one; using %s" % (position, lineages[selected[0]["model"]]))
+        elif order:
+            places = pricing_module().ARCHETYPE_POSITIONS
+            at = min(places.index(position) - 1, len(order) - 1)
+            # Past the intended lineage: the later ones, then the earlier ones
+            # nearest first. Lineages outside the order come after all of them.
+            order = order[at:] + order[:at][::-1]
+            selected.sort(key=lambda row: (
+                order.index(lineages[row["model"]])
+                if lineages[row["model"]] in order else len(order)))
+            if selected and lineages[selected[0]["model"]] != order[0]:
+                notes.append("%s is the %s lineage here but has no usable %s model; "
+                             "using %s" % (order[0], position, rung,
+                                           lineages[selected[0]["model"]]))
+    if waived:
+        own = [row for row in ordered if lineages[row["model"]] in authors]
+        if own and not selected:
+            notes.append("no lineage independent of the authors has a usable %s model; "
+                         "using an author's lineage under --same-family-ok" % rung)
+        selected += own
+    return selected, notes
+
+
 def select_models(options: Dict[str, Any], catalog: List[Dict[str, Any]],
                   rung: str, effort: str,
                   exclude_family: Optional[str] = None,
@@ -467,13 +554,17 @@ def select_models(options: Dict[str, Any], catalog: List[Dict[str, Any]],
         model = reachable.get(option.get("id", ""))
         if model is None:
             continue
+        # A mapped option is the ruled value; the catalogue's own default is
+        # the host's, which can differ from the maker's.
+        mapped = (option.get("effort_options") or {}).get(effort)
+        supported = _supported_efforts(model)
         selected.append({
             "model": option["id"],
             "catalog_slug": model["slug"],
             "family": option.get("family"),
             "rung": rung,
-            "effort": choose_effort(
-                effort, _supported_efforts(model), model.get("default_reasoning_level")),
+            "effort": mapped if mapped and (not supported or mapped in supported)
+            else choose_effort(effort, supported, model.get("default_reasoning_level")),
             "use": option.get("use"),
         })
     selected.sort(key=lambda row: _preference_rank(options, rung, row["model"]))
@@ -484,13 +575,16 @@ def cmd_models(args: argparse.Namespace) -> int:
     options = load_model_options(args.options)
     archetype = None
     policy = None
+    # A blank reason is no waiver.
+    same_family_ok = (args.same_family_ok or "").strip() or None
     if args.archetype:
         archetype, policy = resolve_archetype(
             args.archetype, options["archetypes"])
         rung = policy["rung"]
         effort = policy["effort"]
-        if (policy.get("requires_exclude_family") and not args.exclude_family
-                and not args.same_family_ok):
+        position = archetype_position(archetype, policy)
+        if (position != "primary" and not family_names(args.exclude_family)
+                and not same_family_ok):
             raise SpendError(
                 "%s requires --exclude-family <the author's family> for an "
                 "independent opinion. If no other family is reachable, say so: "
@@ -498,6 +592,7 @@ def cmd_models(args: argparse.Namespace) -> int:
     else:
         rung = args.rung
         effort = args.effort or "default"
+        position = "primary"
 
     pricing = pricing_module()
     detected = pricing.detect_harness(getattr(args, "harness", None))
@@ -508,12 +603,18 @@ def cmd_models(args: argparse.Namespace) -> int:
         source, catalog = load_model_catalog(args.catalog)
     else:
         source, catalog = pricing.claude_code_catalog(registry, agents_dir)
-    selected = select_models(
-        options, catalog, rung, effort, args.exclude_family, registry=registry)
+    authors = author_lineages(options, args.exclude_family)
+    selected, notes = rank_models(
+        options, rung, select_models(options, catalog, rung, effort, registry=registry),
+        position, authors, bool(same_family_ok) and position != "primary")
     if not selected:
         raise SpendError(
-            "no %s models from the option map are present in %s"
-            % (rung, source))
+            "no %s models from the option map are present in %s%s%s"
+            % (rung, source, " outside lineage %s" % ", ".join(sorted(authors))
+               if authors else "",
+               ". Another family is spawned through Paseo, not a Claude Code "
+               "subagent" if harness == "claude-code" and position != "primary"
+               else ""))
 
     if harness == "claude-code":
         agent_index = pricing.index_agents_by_model(
@@ -529,7 +630,10 @@ def cmd_models(args: argparse.Namespace) -> int:
         "effort": effort,
         "archetype": archetype,
         "escalate": policy.get("escalate") if policy else None,
-        "same_family_ok": args.same_family_ok,
+        "same_family_ok": same_family_ok,
+        "position": position,
+        "author_lineages": sorted(authors),
+        "notes": notes,
         "harness": harness,
         "harness_source": detected["detected_by"],
         "models": selected,
@@ -541,10 +645,12 @@ def cmd_models(args: argparse.Namespace) -> int:
     if archetype:
         print("%s: %s / %s effort" % (archetype, rung, effort))
         print("escalate: %s" % policy["escalate"])
-        if args.same_family_ok:
-            print("SAME-FAMILY: %s" % args.same_family_ok)
+        if same_family_ok:
+            print("SAME-FAMILY: %s" % same_family_ok)
     else:
         print("%s / %s effort" % (rung, effort))
+    for note in notes:
+        print("NOTE: %s" % note)
     for row in selected:
         suffix = (" / %s effort" % row["effort"]
                   if row["effort"] else "")
@@ -1873,9 +1979,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--effort", choices=RELATIVE_EFFORTS + EFFORT_ORDER,
         help="preferred effort for --rung (default: default)")
     models.add_argument(
-        "--exclude-family",
+        "--exclude-family", action="append",
         help="omit a family's whole lineage (claude-opus rules out every claude-*) "
-             "when an independent opinion is needed")
+             "when an independent opinion is needed; repeat it, or comma-separate, "
+             "for several authors")
     models.add_argument(
         "--same-family-ok", metavar="REASON",
         help="waive an archetype's family requirement, with the reason on record")

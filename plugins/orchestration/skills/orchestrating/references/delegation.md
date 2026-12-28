@@ -13,7 +13,8 @@ Four decisions, in dependency order. Each one narrows the next.
 | mid-run coordination or heartbeats help | |
 
 **Required**, not merely preferred, for the durable substrate: a worker needing a branch or worktree
-distinct from the parent's, or a workspace a human will review.
+distinct from the parent's, or a workspace a human will review. Work going to a family other than the
+session's own also goes there (`rungs.md`, *Reviewing*).
 
 The sharp distinction: in-harness subagents can often be given a *temporary, auto-cleaned* worktree,
 which is enough for isolation but not for review. Isolation is not the discriminator — **durability
@@ -63,7 +64,8 @@ resolves them; their prose lives here:
 **Reviews route by object.** A reviewer of *code* is an ordinary lane dispatched from here, under the
 reviewing rule in `rungs.md`. A reviewer of a *draft's premises* routes to a committee-style skill, and
 a second opinion on a *decision* to an advisor-style skill — same archetype, same rung and family rule,
-different workflow. Whether a lane needs review at all is the brief's `review:` field
+different workflow. A whole branch or PR built by several lanes can take `composite-reviewer`, at your
+discretion (`rungs.md`, *Composite review*). Whether a lane needs review at all is the brief's `review:` field
 (`integration.md`); who reviews it is the catalogue's.
 
 ### Meta-work has archetypes too
@@ -85,7 +87,8 @@ rather than in a plan. It is ordinary delegable work with ordinary archetypes:
 The last row is the point of the table. Principle 5 cuts both ways: work that only you can do must
 stay with you, and everything else must not.
 
-**Why nothing starts above `economy`, from where an orchestrator sits.** The anchor's measured case —
+**Why almost nothing starts above `economy`, from where an orchestrator sits** (`composite-reviewer` is
+the declared exception — `rungs.md`). The anchor's measured case —
 the drift that cost $616 where one rung down cost $246, and the 28-of-31 single-round baseline it is
 being tested against — is in `rungs.md` and `cost.md`. What orchestration adds:
 
@@ -159,9 +162,10 @@ high and nothing looked wrong. So `orch open`:
   report that shows the signal. It is logged like any escalation, so `escalate --log` shows which
   archetypes start high;
 - **resolves the rung to exact models** from the catalogue and prints them, with the settings and
-  labels to spawn with. For a `reviewer` it first excludes the author's whole lineage — from
-  `author_family:`, or from what the `reviews:` entry actually spawned — unless `--same-family-ok
-  "<why>"` puts the exception on record;
+  labels to spawn with. For a review archetype it first excludes every author's whole lineage — from
+  `author_family:`, or from what each `reviews:` entry actually spawned; either takes one value or a
+  list — and orders the rest by family position, noting any fallback. `--same-family-ok "<why>"` puts
+  the exception on record. `escalate` keeps both the position and the exclusions;
 - **removes locally unavailable Claude candidates** before recording the resolution. It reads only
   Claude Code's local settings and Paseo's local Claude provider configuration; no sibling
   repository is required. A warning names every dropped candidate. Other providers are untouched.
@@ -246,8 +250,8 @@ Then:
 - **A profile is launch configuration only.** Never treat it as a worker's current state — `RETUNE`
   may have changed it. Record model/effort as provenance if useful, never as truth.
 - **Contrast compares model *family*, not provider id.** A bridged provider hosting the same
-  model family is a billing path, not an independent opinion. The reviewer archetype requires a
-  different family from the author; see the reviewing rule in `rungs.md`.
+  model family is a billing path, not an independent opinion. The review archetypes require a
+  different family from the authors; see the reviewing rule in `rungs.md`.
 
 ## 5. Sub-orchestration
 

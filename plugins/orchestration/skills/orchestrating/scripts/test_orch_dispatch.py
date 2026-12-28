@@ -345,9 +345,13 @@ check_true("a RETUNE above the recorded rung is refused",
                        {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}})))
 run(root3, "escalate", e3, "--to", "advanced", "--scope", "attempt",
     "--reason", "guard cannot be made to go red", "--evidence", "entry:%s" % e3)
-check_same("after `orch escalate` the same RETUNE is allowed",
+check_true("after `orch escalate`, Opus still needs its mapped thinking option",
+           denied(hook(root3, "mcp__paseo__update_agent",
+                       {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}})))
+check_same("and with it the same RETUNE is allowed",
            hook(root3, "mcp__paseo__update_agent",
-                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}}), None)
+                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6",
+                                                    "thinkingOptionId": "high"}}), None)
 
 advice = [hook(root3, "mcp__paseo__send_agent_prompt",
                {"agentId": "agent-3", "prompt": "round"})
@@ -467,9 +471,6 @@ check_same("an unreadable tracker fails open: exit 0, no decision",
            (code, out.strip()), (0, ""))
 
 print()
-if FAILURES:
-    print("  %d FAILURE(S): %s" % (len(FAILURES), ", ".join(FAILURES)))
-    sys.exit(1)
 # RUNTIME-MISMATCH: what Paseo says the harness started, against the plan.
 _paseo = tempfile.mkdtemp(prefix="paseo-home-")
 os.makedirs(os.path.join(_paseo, "agents", "ws"))
@@ -489,4 +490,183 @@ check_true("no Paseo record, no flag",
                    orch.entry_flags(dict(_rt, agent_id="missing"))))
 del os.environ["PASEO_HOME"]
 
+# --------------------------------------------------------------------------- #
+# Family position: `open` ranks as `spend models` does, and keeps doing so.
+# --------------------------------------------------------------------------- #
+
+root9 = make_repo()
+
+
+def open_lane(name, *rest, **fields):
+    code, out, err = run(root9, "open", "--brief", write_brief(root9, name, **fields),
+                         *rest)
+    return code, (entry(root9, out.strip()) if code == 0 else None), err
+
+
+_AUTHORS = ("claude-opus", "gpt", "[claude-opus, gpt-sol]")
+_spend = orch._spend_module()
+_options = orch.catalogue()
+_catalog_file = os.path.join(root9, "catalog.json")
+with open(_catalog_file, "w", encoding="utf-8") as fh:
+    json.dump({"models": [{"slug": row["id"]} for row in _options["models"]]}, fh)
+
+
+def spend_models(archetype, authors):
+    done = subprocess.run(
+        [sys.executable, orch.find_spend(), "models", "--archetype", archetype,
+         "--exclude-family", authors.strip("[]"), "--catalog", _catalog_file,
+         "--harness", "cursor", "--format", "json"],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    return [row["model"] for row in json.loads(done.stdout)["models"]]
+for _archetype, _want in (
+        ("reviewer",
+         ["gpt-6.2-sol", "claude-sonnet-5-6", "gemini-3.8-flash"]),
+        ("composite-reviewer", ["gemini-4-neon"] * 3)):
+    got, agree = [], []
+    for n, authors in enumerate(_AUTHORS):
+        code, lane, err = open_lane("t-%s-%d.md" % (_archetype, n),
+                                    archetype=_archetype, author_family=authors)
+        got.append(lane["resolved_models"][0])
+        agree.append(lane["resolved_models"] == spend_models(_archetype, authors))
+    check_same("orch open: %s across the three author sets" % _archetype, got, _want)
+    check_same("orch open and spend models give %s the same list" % _archetype,
+               agree, [True] * 3)
+
+code, lane, err = open_lane("comp.md", archetype="pr-reviewer", author_family="claude")
+check_same("a composite review starts advanced with no escalation reason",
+           (code, lane["model"], lane["start_rung"], lane["model_reason"]),
+           (0, "advanced", "advanced", None))
+check_true("and the roster does not flag its declared start",
+           not any(f.startswith("TIER:") for f in orch.entry_flags(lane)))
+code, lane, err = open_lane("comp-none.md", archetype="composite-reviewer")
+check_true("a composite review with no author is refused",
+           code != 0 and "author_family" in err)
+
+block = write_brief(root9, "block.md", archetype="reviewer")
+with open(block, encoding="utf-8") as fh:
+    _text = fh.read()
+with open(block, "w", encoding="utf-8") as fh:
+    fh.write(_text.replace("title:", "author_family:\n  - claude-opus\n  - gpt\ntitle:", 1))
+code, out, err = run(root9, "open", "--brief", block)
+check_same("a block list names several authors",
+           entry(root9, out.strip())["exclude_lineages"], ["claude", "gpt"])
+code, lane, err = open_lane("flags.md", "--author-family", "claude",
+                            "--author-family", "gpt", archetype="reviewer")
+check_same("--author-family repeats", lane["exclude_lineages"], ["claude", "gpt"])
+
+_authored = []
+for n, model in enumerate(("claude-sonnet-5-6", "gpt-6.1-terra")):
+    code, lane, err = open_lane("a%d.md" % n, archetype="implementer")
+    run(root9, "update", lane["entry"], "--spawned-model", model)
+    _authored.append(lane["entry"])
+code, lane, err = open_lane("both.md", archetype="reviewer",
+                            reviews="[%s]" % ", ".join(_authored))
+check_same("`reviews:` naming two lanes excludes both authors",
+           lane["exclude_lineages"], ["claude", "gpt"])
+code, lane, err = open_lane("half.md", archetype="reviewer",
+                            reviews="[%s, e999]" % _authored[0])
+check_true("one unresolvable `reviews:` entry is refused, not dropped",
+           code != 0 and "e999" in err)
+
+code, lane, err = open_lane("pasted.md", archetype="reviewer",
+                            author_family="claude/claude-sonnet-5-6")
+check_same("a provider/model author is excluded", lane["exclude_lineages"], ["claude"])
+
+# Two programs each have an e1; `reviews:` means the one in this lane's program.
+root10 = make_repo()
+for program, model in (("alpha", "claude-sonnet-5-6"), ("zeta", "gpt-6.1-terra")):
+    run(root10, "open", "--program", program, "--brief",
+        write_brief(root10, "%s.md" % program, archetype="implementer"))
+    run(root10, "update", "e1", "--program", program, "--spawned-model", model)
+code, out, err = run(root10, "open", "--program", "alpha", "--brief",
+                     write_brief(root10, "r.md", archetype="reviewer", reviews="e1"))
+check_true("`reviews:` reads this program's entry, not a same-numbered one elsewhere",
+           code == 0 and "[excluding lineage claude]" in err)
+
+_emptied = {"entry": "e1", "model": "frontier", "resolved_models": [],
+            "exclude_lineages": ["gpt"]}
+check_true("an empty resolution with exclusions refuses the spawn",
+           orch._check_resolved(_emptied, "gpt-6.3-astra", False, "gpt-6.3-astra", "spawn"))
+check_same("one with no exclusions stays unenforced, as before",
+           orch._check_resolved(dict(_emptied, exclude_lineages=[]), "gpt-6.3-astra",
+                                False, "gpt-6.3-astra", "spawn"), None)
+
+_saved_availability = orch.availability_for
+orch.availability_for = lambda repo: {
+    "available": None, "match": "prefix", "denied": ["claude-sonnet-5-6",
+                                                     "claude-haiku-5-5"], "paseo": None}
+code, lane, err = open_lane("denied.md", archetype="reviewer", author_family="gpt")
+check_true("an intended lineage that policy rules out falls to the next, visibly",
+           lane["resolved_models"][0] == "gemini-3.8-flash"
+           and "claude is the secondary lineage" in err and "using gemini" in err)
+orch.availability_for = _saved_availability
+
+# escalate keeps position and exclusions. Preferences are reordered so position
+# order and preference order disagree; otherwise this could not fail.
+_saved_preferences = _options["preferences"]
+_options["preferences"] = dict(_saved_preferences,
+                               advanced=["claude-opus-5-6", "gemini-4-neon",
+                                         "gpt-6.3-astra"])
+code, lane, err = open_lane("esc.md", archetype="reviewer", author_family="claude")
+code, out, err = run(root9, "escalate", lane["entry"], "--to", "advanced",
+                     "--scope", "attempt", "--reason", "missed a many-hop interaction",
+                     "--evidence", "entry:%s" % lane["entry"])
+lane = entry(root9, lane["entry"])
+check_same("an escalated reviewer still ranks by position, not preference",
+           lane["resolved_models"][:2], ["gpt-6.3-astra", "gemini-4-neon"])
+check_same("and still excludes the author",
+           [m for m in lane["resolved_models"] if m.startswith("claude-")], [])
+_options["preferences"] = _saved_preferences
+
+code, lane, err = open_lane("esc-comp.md", archetype="composite-reviewer",
+                            author_family="[claude, gpt]")
+code, out, err = run(root9, "escalate", lane["entry"], "--to", "frontier",
+                     "--scope", "attempt", "--reason", "could not hold the composite",
+                     "--evidence", "entry:%s" % lane["entry"])
+check_true("escalating to a rung with nothing independent is refused",
+           code != 0 and "no usable candidate" in err)
+check_same("and leaves the entry as it was",
+           entry(root9, lane["entry"])["model"], "advanced")
+
+code, lane, err = open_lane("waived.md", archetype="reviewer", author_family="claude",
+                            same_family_ok="only claude can be spawned here")
+check_true("a waived reviewer may use the author's lineage, ranked behind the others",
+           lane["resolved_models"][0] == "gpt-6.2-sol"
+           and "claude-sonnet-5-6" in lane["resolved_models"]
+           and lane["exclude_lineages"] == [])
+
+
+# --------------------------------------------------------------------------- #
+# A default-effort lane carries the maker's default, not the host's.
+# --------------------------------------------------------------------------- #
+
+root9 = make_repo()
+code, lane, err = open_lane("eff-r.md", archetype="reviewer", author_family="claude")
+check_true("open prints Sol's default as medium", "gpt-6.2-sol=medium" in err)
+check_true("and names the unmapped candidate, without refusing",
+           code == 0 and "no effort mapping for kimi-k2.7-code:" in err)
+check_true("no shared thinkingOptionId is suggested when a candidate has no map",
+           '"thinkingOptionId"' not in err)
+code, comp, err = open_lane("eff-c.md", archetype="composite-reviewer",
+                            author_family="claude")
+check_true("a composite review prints Neon high and Kimi K3 max",
+           "gemini-4-neon=high" in err and "kimi-k3=max" in err)
+
+
+def spawn_sol(thinking):
+    settings = {"modeId": "auto"}
+    if thinking:
+        settings["thinkingOptionId"] = thinking
+    return hook(root9, "mcp__paseo__create_agent",
+                {"title": "w", "initialPrompt": "go", "provider": "cursor/gpt-6.2-sol",
+                 "labels": {"orch_entry": lane["entry"]}, "settings": settings})
+
+
+check_true("the guard refuses Sol with no thinking option", denied(spawn_sol(None)))
+check_true("and Sol at the host's high", denied(spawn_sol("high")))
+check_true("and admits medium", not denied(spawn_sol("medium")))
+
+if FAILURES:
+    print("  %d FAILURE(S): %s" % (len(FAILURES), ", ".join(FAILURES)))
+    sys.exit(1)
 print("  all pass")

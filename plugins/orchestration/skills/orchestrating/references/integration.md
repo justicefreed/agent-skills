@@ -61,6 +61,10 @@ falsify is worse than no review, because it manufactures confidence.
 default. If you find yourself writing waivers routinely, the lanes are too small to be worth
 dispatching at all.
 
+These modes cover one lane's diff. Whether the assembled branch also gets a review is a separate,
+discretionary call: the `composite-reviewer` archetype, in the `delegating-economically` skill's
+`references/rungs.md`, *Composite review*.
+
 ## What the integrator escalates
 
 It lands what holds and raises what does not. Escalation is cheap; a bad landing is not.

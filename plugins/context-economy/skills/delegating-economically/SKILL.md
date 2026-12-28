@@ -73,7 +73,7 @@ the provider default moved from a Sonnet-class model to an Opus-class one with
 no rename; 6,509 subagent calls cost **$616 where the same tokens one rung down
 cost $246** — 39% of a four-day bill, from a choice nobody made.
 
-**Start at `economy` and escalate on evidence.** Evidence can be known before
+**Start at the archetype's rung — `economy` for most work — and escalate on evidence.** Evidence can be known before
 dispatch: use `advanced` when the task spans subsystems, has a long chain of
 dependent steps, or would be expensive to restart after a weak pass. It can
 also arrive from a failed economy pass. Of 31 measured subagent tasks run one

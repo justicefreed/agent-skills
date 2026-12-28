@@ -23,6 +23,11 @@ it first and obey its constraints, read set and write set. **Re-read it after an
 compaction, or out-of-band instruction**, then resume from your checkpoint's next safe action. Do not
 report completion until the original task is done.
 
+A helper you spawn yourself, such as a reviewer your brief asks for, needs its effort set as well as
+its model: pass the effort `spend models` prints for it as `thinkingOptionId`, or it runs at the
+host's default. Which family and how to spawn it: the `delegating-economically` skill's
+`references/rungs.md`, *Reviewing*.
+
 **Done when:** you can state your task, write set and acceptance criteria without looking.
 
 ## 2. Keep your checkpoint
