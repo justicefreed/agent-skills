@@ -97,6 +97,33 @@ unrestricted = availability.policy(environ={"CLAUDE_CONFIG_DIR": str(root / "emp
 check("absent configuration allows every Claude model",
       availability.allowed("claude-opus-5-6", unrestricted)[0], True)
 
+# Claude Code combines the files of one managed directory: lists union, and a
+# later file's single value replaces an earlier one's. A base file left behind
+# by an older install once hid the drop-in that allowed the current models.
+layered = root / "layered"
+write(layered / "managed-settings.json", {
+    "availableModels": ["claude-opus-5-5"], "availableModelsMatch": "prefix"})
+write(layered / "managed-settings.d" / "10-models.json", {
+    "availableModels": ["claude-opus-5-6"], "availableModelsMatch": "prefix",
+    "deniedModels": ["claude-opus-5-5"]})
+write(layered / "managed-settings.d" / "20-match.json", {"availableModelsMatch": "exact"})
+write(root / "user" / "settings.json", {"availableModels": ["claude-haiku-5-5"]})
+write(root / "repo" / ".claude" / "settings.json", {"availableModels": ["claude-sonnet-5-6"]})
+_user = {"CLAUDE_CONFIG_DIR": str(root / "user")}
+policy_layered = availability.policy(repo=root / "repo", environ=_user, managed_root=layered,
+                                     paseo_home=root / "none-paseo")
+check("a drop-in's allowlist adds to the base file's",
+      availability.allowed("claude-opus-5-6", policy_layered), (True, ""))
+check("a drop-in's denial beats the base file's allowance",
+      availability.allowed("claude-opus-5-5", policy_layered)[1], "Claude Code deniedModels")
+check("the last drop-in's single value wins", policy_layered["match"], "exact")
+check("a managed allowlist is not extended by user settings",
+      availability.allowed("claude-haiku-5-5", policy_layered)[0], False)
+policy_user = availability.policy(repo=root / "repo", environ=_user, managed_root=root / "none",
+                                  paseo_home=root / "none-paseo")
+check("without a managed list, user and project lists combine",
+      sorted(policy_user["available"]), ["claude-haiku-5-5", "claude-sonnet-5-6"])
+
 original = orch.availability_for
 try:
     orch.availability_for = lambda repo: policy
