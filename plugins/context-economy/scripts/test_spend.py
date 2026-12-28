@@ -10,6 +10,7 @@ one that fails, because its output still gets used.
 No test framework, matching the plugin: one file, standard library only.
 """
 
+import copy
 import importlib.util
 import json
 import os
@@ -85,6 +86,12 @@ def rate(**r):
 check_same("bare claude-opus-5-5 prices from its own row, not opus-5's",
            spend.rate_for("claude-opus-5-5", RATES),
            rate(i=4.0, o=20.0, w5=5.0, w1=8.0, r=0.2))
+for _family in ("opus", "sonnet"):
+    for _prefix in ("", "cursor/"):
+        check_same("%sclaude-%s-5-6 is priced, at the 5.5 rates" % (_prefix, _family),
+                   (spend.rate_for("%sclaude-%s-5-6" % (_prefix, _family), RATES) is not None,
+                    spend.rate_for("%sclaude-%s-5-6" % (_prefix, _family), RATES)),
+                   (True, spend.rate_for("%sclaude-%s-5-5" % (_prefix, _family), RATES)))
 check_same("lookup names the route and canonical id",
            {k: v for k, v in RATES.lookup("claude-opus-5-5").items() if k != "rate"},
            {"route": "anthropic", "model": "claude-opus-5-5", "reason": None})
@@ -97,6 +104,9 @@ check_same("cursor's untiered write covers both buckets for Fable 5.1",
 check_same("anthropic Fable 5.1 keeps its 1h tier",
            spend.rate_for("claude-fable-5-1", RATES),
            rate(i=10.0, o=50.0, w5=12.5, w1=20.0, r=0.25))
+check_same("gpt-5.6-sol bills at OpenAI's standard price, not the ended promotion",
+           {k: v for k, v in RATES.rows[("openai", "gpt-5.6-sol")].items()
+            if k in ("in", "out")}, {"in": 5.0, "out": 30.0})
 check_same("ocx-cursor bills from cursor's row",
            spend.rate_for("claude-ocx-cursor--gpt-5.6-terra", RATES),
            rate(i=2.0, o=12.0, w5=2.5, w1=2.5, r=0.2))
@@ -106,9 +116,11 @@ check_same("cursor route name maps to its canonical id",
            RATES.lookup("cursor/gemini-3.1-pro")["model"], "gemini-3.1-pro-preview")
 check_same("cursor dash stays null, not zero",
            spend.rate_for("cursor/composer-2.5", RATES)["cache_write"], None)
+_gap = copy.deepcopy(RATES)
+del _gap.rows[("cursor", "claude-opus-5")]
 check_same("a model with no route rate is unpriced, with a reason",
-           (spend.rate_for("cursor/claude-opus-5", RATES),
-            RATES.lookup("cursor/claude-opus-5")["reason"]),
+           (spend.rate_for("cursor/claude-opus-5", _gap),
+            _gap.lookup("cursor/claude-opus-5")["reason"]),
            (None, "no cursor rate for claude-opus-5"))
 check_same("an unknown model is unpriced, never defaulted",
            spend.rate_for("provider/notopus-model", RATES), None)
@@ -239,7 +251,7 @@ _mixed = spend.read_usage(transcript([
     call("e1", **write(M, ephemeral_1h=M)),
     model_call("e2", "cursor/claude-opus-5", **write(M)),
     model_call("e3", "<synthetic>", **write(M)),
-]), RATES)
+]), _gap)
 check("unpriced call's cost is excluded", _mixed["cost"], 10.0)
 check_same("unpriced call is reported with count and reason", _mixed["unpriced"],
            {"cursor/claude-opus-5": {"calls": 1, "reason": "no cursor rate for claude-opus-5"}})
@@ -471,17 +483,17 @@ check_same("the written file's own model: frontmatter is the canonical id",
 
 # Ruling (b): the default scope is only the Claude models a rung preference
 # currently recommends, not every anthropic-route option. The shipped
-# `model-options.json` has 10 anthropic-provider rows but only 3 appear in any
-# rung's `preferences` list (haiku/minimal, sonnet-5-5/economy, opus-5-5/
-# advanced+frontier); the other 7 are superseded (`claude-haiku-4-5-20251001`,
-# `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-opus-4-8`, `claude-opus-5`,
-# `claude-fable-5-1`) or off the ladder (`claude-fable-5-2`).
+# `model-options.json` has 12 anthropic-provider rows but only 3 appear in any
+# rung's `preferences` list (haiku/minimal, sonnet-5-6/economy, opus-5-6/
+# advanced+frontier); the other 9 are superseded (`claude-haiku-4-5-20251001`,
+# `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-4-8`,
+# `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-1`) or off the ladder (`claude-fable-5-2`).
 check_same("agents --write default scope is the 3 currently-preferred Claude models",
            sorted(row["id"] for row in _written["models"]),
-           ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"])
+           ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])
 shutil.rmtree(_write_dir, ignore_errors=True)
 
-# `--all` restores the full anthropic-option scope (9 models) -- this is the
+# `--all` restores the full anthropic-option scope (12 models) -- this is the
 # behaviour the default used to have unconditionally before ruling (b).
 # Falsification: dropping `--all` from this invocation and re-running against
 # the corrected `cmd_agents` reproduces the narrower 3-model default above,
@@ -495,21 +507,21 @@ _all_written = json.loads(_all_out.stdout)
 check_same("agents --write --all covers every anthropic model option",
            sorted(row["id"] for row in _all_written["models"]),
            sorted(["claude-haiku-4-5-20251001", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5",
-                   "claude-opus-4-8", "claude-opus-5", "claude-opus-5-5",
+                   "claude-sonnet-5-6", "claude-opus-4-8", "claude-opus-5", "claude-opus-5-5", "claude-opus-5-6",
                    "claude-fable-5-1", "claude-fable-5-2"]))
 shutil.rmtree(_all_dir, ignore_errors=True)
 
 _rewrite_dir = tempfile.mkdtemp()
-with open(os.path.join(_rewrite_dir, "claude-sonnet-5-5.md"), "w") as fh:
-    fh.write('---\nname: "claude-sonnet-5-5"\ndescription: "hand written"\n'
-             'model: "claude-sonnet-5-5"\n---\n\n<!-- generated-by: opencodex -->\n')
+with open(os.path.join(_rewrite_dir, "claude-sonnet-5-6.md"), "w") as fh:
+    fh.write('---\nname: "claude-sonnet-5-6"\ndescription: "hand written"\n'
+             'model: "claude-sonnet-5-6"\n---\n\n<!-- generated-by: opencodex -->\n')
 _rerun = subprocess.run(
     [sys.executable, os.path.join(HERE, "spend.py"), "agents",
      "--agents-dir", _rewrite_dir, "--write", "--format", "json"],
     capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
 _rerun_rows = {row["id"]: row for row in json.loads(_rerun.stdout)["models"]}
 check_same("agents --write never overwrites a file it did not generate",
-           _rerun_rows["claude-sonnet-5-5"]["skipped"], "generated by opencodex")
+           _rerun_rows["claude-sonnet-5-6"]["skipped"], "generated by opencodex")
 shutil.rmtree(_rewrite_dir, ignore_errors=True)
 
 # `--prune` removes only files this tool stamped whose id fell out of scope.
@@ -538,7 +550,7 @@ check_same("agents --prune without --write deletes nothing",
 _prune("--write")
 check_same("agents --prune --write removes only its own stale file",
            sorted(f for f in os.listdir(_prune_dir) if f.endswith(".md")),
-           ["claude-haiku-5-5.md", "claude-opus-5-5.md", "claude-sonnet-5-5.md",
+           ["claude-haiku-5-5.md", "claude-opus-5-6.md", "claude-sonnet-5-6.md",
             "hand-written.md", "ocx-claude-opus-5.md"])
 check_same("agents --prune keeps a file the current scope still recommends",
            _prune("--write")["pruned"], [])
@@ -583,7 +595,7 @@ _every_model = [{"slug": row["id"], "default_reasoning_level": "medium",
 check_same("frontier selects only the designated models",
            sorted(row["model"] for row in spend.select_models(
                _shipped, _every_model, "frontier", "default")),
-           ["claude-opus-5-5", "gpt-5.6-sol"])
+           ["claude-opus-5-6", "gpt-6.2-sol"])
 check_same("no rung selects the off-ladder frontier model",
            [rung for rung in spend.MODEL_RUNGS
             if "claude-fable-5-2" in [row["model"] for row in spend.select_models(
@@ -593,7 +605,29 @@ check_same("every rung offers only the newest Claude model of each family",
            sorted({row["model"] for rung in spend.MODEL_RUNGS
                    for row in spend.select_models(_shipped, _every_model, rung, "default")
                    if row["model"].startswith("claude-")}),
-           ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"])
+           ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])
+check_same("every rung offers only the newest GPT model of each size",
+           sorted({row["model"] for rung in spend.MODEL_RUNGS
+                   for row in spend.select_models(_shipped, _every_model, rung, "default")
+                   if row["model"].startswith("gpt-")}),
+           ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"])
+check_same("advanced ranks Opus, then Sol, then Neon",
+           [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default")][:3],
+           ["claude-opus-5-6", "gpt-6.2-sol", "gemini-4-neon"])
+check_same("an advanced review of Claude work goes to Sol, then Neon",
+           [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default", "claude-opus")][:2],
+           ["gpt-6.2-sol", "gemini-4-neon"])
+check_same("an advanced review of GPT work can go to Neon but not Sol",
+           [m in [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default", "gpt-sol")]
+            for m in ("gemini-4-neon", "gpt-6.2-sol")], [True, False])
+for _name in ("gpt-5.6", "gpt-6.1", "gpt-terra", "gpt-6.1-terra", "gpt"):
+    check_same("excluding %s excludes every GPT" % _name,
+               spend.excluded_lineages(_shipped, _name), {"gpt"})
+check_same("a generation prefix does not match a longer version",
+           spend.excluded_lineages(_shipped, "gpt-5"), {"gpt-5"})
 
 # Every "second pair of eyes" is one reviewer archetype: the old names resolve
 # to it, so a brief written against any of them gets the same rung and family
@@ -609,7 +643,7 @@ check_same("review-shaped names all resolve to the reviewer archetype",
 # verifier the level below it. Both were `medium` before, which erased it.
 def _archetype_effort(name):
     policy = _shipped["archetypes"][name]
-    return spend.select_models(_shipped, [{"slug": "claude-sonnet-5-5",
+    return spend.select_models(_shipped, [{"slug": "claude-sonnet-5-6",
                                "default_reasoning_level": "medium",
                                "supported_reasoning_levels": [
                                    {"effort": "low"}, {"effort": "medium"},
@@ -622,7 +656,7 @@ check_same("verifier effort is one below the model's default",
 
 _review_catalog = transcript([])
 with open(_review_catalog, "w") as fh:
-    json.dump({"models": [{"slug": "claude-sonnet-5-5"}, {"slug": "gpt-5.6-terra"}]}, fh)
+    json.dump({"models": [{"slug": "claude-sonnet-5-6"}, {"slug": "gpt-6.1-terra"}]}, fh)
 
 
 def _spend_models(*argv):
@@ -650,7 +684,7 @@ check_same("excluding a family excludes its whole lineage",
 _contrast = _spend_models("--archetype", "reviewer", "--exclude-family", "claude-opus")
 check_same("reviewer resolves to a different family from the author",
            [row["model"] for row in json.loads(_contrast.stdout)["models"]],
-           ["gpt-5.6-terra"])
+           ["gpt-6.1-terra"])
 _waived = _spend_models("--archetype", "reviewer", "--same-family-ok", "only claude reachable")
 check_same("--same-family-ok waives the family rule and records why",
            json.loads(_waived.stdout)["same_family_ok"], "only claude reachable")

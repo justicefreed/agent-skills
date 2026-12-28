@@ -31,11 +31,14 @@ def paths(repo=None, environ=None, system=None, managed_root=None):
     managed_root = Path(managed_root or (
         "/Library/Application Support/ClaudeCode" if system == "Darwin"
         else "/etc/claude-code"))
+    # Claude Code merges the base file first, then drop-ins alphabetically, and
+    # a later file's single value wins: so the last drop-in ranks highest.
     managed = [managed_root / "managed-settings.json"]
     dropins = managed_root / "managed-settings.d"
     if dropins.is_dir():
-        managed.extend(reversed(sorted(path for path in dropins.glob("*.json")
-                                       if not path.name.startswith("."))))
+        managed.extend(sorted(path for path in dropins.glob("*.json")
+                              if not path.name.startswith(".")))
+    managed.reverse()
     claude_home = Path(environ.get("CLAUDE_CONFIG_DIR",
                                    str(Path.home() / ".claude")))
     result = managed + [claude_home / "settings.json"]
@@ -51,6 +54,12 @@ def _first(layers, key):
         if key in layer:
             return layer[key]
     return None
+
+
+def _union(layers, key):
+    """Lists combine across files; None when no layer sets the key."""
+    lists = [layer[key] for layer in layers if isinstance(layer.get(key), list)]
+    return [item for value in lists for item in value] if lists else None
 
 
 def _models(value):
@@ -115,14 +124,17 @@ def policy(repo=None, environ=None, system=None, managed_root=None, paseo_home=N
     environ = os.environ if environ is None else environ
     config_paths = paths(repo, environ, system, managed_root)
     layers = [_json(path) for path in config_paths]
-    managed_count = 1 + sum(1 for path in config_paths[1:]
+    managed_count = 1 + sum(1 for path in config_paths
                             if path.parent.name == "managed-settings.d")
     managed_layers = layers[:managed_count]
-    allowed = _models(_first(layers, "availableModels"))
+    # A managed allowlist replaces the user's and project's; without one, those
+    # combine with each other.
+    allowed = _union(managed_layers, "availableModels")
+    if allowed is None:
+        allowed = _union(layers[managed_count:], "availableModels")
+    allowed = _models(allowed)
     match = str(_first(managed_layers, "availableModelsMatch") or "prefix").lower()
-    denied = []
-    for layer in managed_layers:
-        denied.extend(_models(layer.get("deniedModels")) or [])
+    denied = _models(_union(managed_layers, "deniedModels")) or []
     paseo_root = Path(paseo_home or environ.get("PASEO_HOME") or Path.home() / ".paseo")
     paseo = _paseo_models(paseo_root / "config.json")
     return {"available": allowed, "match": match, "denied": denied, "paseo": paseo,

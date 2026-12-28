@@ -1,20 +1,22 @@
 {
   "schema_version": 3,
-  "updated": "2026-11-19",
+  "updated": "2026-12-28",
   "preferences": {
     "minimal": [
       "claude-haiku-5-5",
-      "gpt-5.6-luna"
+      "gpt-6-luna"
     ],
     "economy": [
-      "claude-sonnet-5-5",
-      "gpt-5.6-terra"
+      "claude-sonnet-5-6",
+      "gpt-6.1-terra"
     ],
     "advanced": [
-      "claude-opus-5-5"
+      "claude-opus-5-6",
+      "gpt-6.2-sol",
+      "gemini-4-neon"
     ],
     "frontier": [
-      "claude-opus-5-5"
+      "claude-opus-5-6"
     ]
   },
   "archetypes": {
@@ -114,7 +116,16 @@
     {
       "id": "gpt-5.6-luna",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-luna",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6 Luna costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6-luna"
+    },
+    {
+      "id": "gpt-6-luna",
+      "provider": "openai",
+      "family": "gpt-luna",
       "lineage": "gpt",
       "rungs": [
         "minimal",
@@ -137,7 +148,7 @@
         "minimal",
         "economy"
       ],
-      "use": "minimal tier: the preferred Claude pick for bounded work, routing and relay; economy-eligible but not preferred there -- Sonnet 5.5 stays the anchor for code generation and verdicts. Prompts over 100K tokens bill at 5x, still a quarter of Sonnet 5.5"
+      "use": "minimal tier: the preferred Claude pick for bounded work, routing and relay; economy-eligible but not preferred there -- Sonnet 5.6 stays the anchor for code generation and verdicts. Prompts over 100K tokens bill at 5x, still a quarter of Sonnet 5.6"
     },
     {
       "id": "claude-haiku-4-5-20251001",
@@ -174,8 +185,8 @@
       "family": "claude-sonnet",
       "lineage": "claude",
       "rungs": [],
-      "superseded_by": "claude-sonnet-5-5",
-      "use": "superseded: Sonnet 5.5 costs less at every rate; reached only on an explicit request naming it"
+      "superseded_by": "claude-sonnet-5-6",
+      "use": "superseded: Sonnet 5.6 costs less at every rate; reached only on an explicit request naming it"
     },
     {
       "id": "claude-sonnet-5",
@@ -189,11 +200,26 @@
         "above-default": "high"
       },
       "rungs": [],
-      "superseded_by": "claude-sonnet-5-5",
-      "use": "superseded: Sonnet 5.5 bills the same input and output with cache reads at half the price; the effort map stays so a lane already on it keeps medium thinking rather than the provider's high default"
+      "superseded_by": "claude-sonnet-5-6",
+      "use": "superseded: Sonnet 5.6 bills the same input and output with cache reads at half the price; the effort map stays so a lane already on it keeps medium thinking rather than the provider's high default"
     },
     {
       "id": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "lineage": "claude",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
+      "rungs": [],
+      "superseded_by": "claude-sonnet-5-6",
+      "use": "superseded: Sonnet 5.6 is the newer release at the same price; reached only on an explicit request naming it; the effort map stays for a lane already on it"
+    },
+    {
+      "id": "claude-sonnet-5-6",
       "provider": "anthropic",
       "family": "claude-sonnet",
       "lineage": "claude",
@@ -211,12 +237,31 @@
     {
       "id": "gpt-5.6-terra",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-terra",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6.1 Terra costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6.1-terra"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "family": "gpt-terra",
       "lineage": "gpt",
       "rungs": [
         "economy"
       ],
       "use": "economy tier: the preferred general-purpose anchor for scoped agent work"
+    },
+    {
+      "id": "gemini-4-neon",
+      "provider": "google",
+      "family": "gemini-neon",
+      "lineage": "gemini",
+      "rungs": [
+        "advanced"
+      ],
+      "use": "advanced tier: complex, interconnected work; an alternative to Opus and Sol, and independent of both the Claude and GPT lineages"
     },
     {
       "id": "gemini-3.1-pro-preview",
@@ -241,7 +286,16 @@
     {
       "id": "gpt-5.6-sol",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-sol",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6.2 Sol costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "provider": "openai",
+      "family": "gpt-sol",
       "lineage": "gpt",
       "rungs": [
         "advanced",
@@ -255,8 +309,8 @@
       "family": "claude-opus",
       "lineage": "claude",
       "rungs": [],
-      "superseded_by": "claude-opus-5-5",
-      "use": "superseded: Opus 5.5 costs less at every rate; reached only on an explicit request naming it"
+      "superseded_by": "claude-opus-5-6",
+      "use": "superseded: Opus 5.6 costs less at every rate; reached only on an explicit request naming it"
     },
     {
       "id": "claude-opus-5",
@@ -264,11 +318,20 @@
       "family": "claude-opus",
       "lineage": "claude",
       "rungs": [],
-      "superseded_by": "claude-opus-5-5",
-      "use": "superseded: Opus 5.5 costs less at every rate; reached only on an explicit request naming it"
+      "superseded_by": "claude-opus-5-6",
+      "use": "superseded: Opus 5.6 costs less at every rate; reached only on an explicit request naming it"
     },
     {
       "id": "claude-opus-5-5",
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "lineage": "claude",
+      "rungs": [],
+      "superseded_by": "claude-opus-5-6",
+      "use": "superseded: Opus 5.6 is the newer release at the same price; reached only on an explicit request naming it"
+    },
+    {
+      "id": "claude-opus-5-6",
       "provider": "anthropic",
       "family": "claude-opus",
       "lineage": "claude",

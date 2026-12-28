@@ -3532,7 +3532,7 @@ def canonical_spawn_model(value: Any) -> Tuple[Optional[str], bool]:
     """(canonical id, long-context?) for a spawn's model string.
 
     Accepts a canonical id, a route name (`cursor/claude-4.6-sonnet`), and a
-    Paseo `provider/model` pair (`claude/claude-opus-5-5`). A `[1m]`-style
+    Paseo `provider/model` pair (`claude/claude-opus-5-6`). A `[1m]`-style
     suffix is the long-context variant, reported separately because it is its
     own dial. An alias (`opus`) resolves to None: which model an alias names
     drifts, which is exactly the failure this guards.

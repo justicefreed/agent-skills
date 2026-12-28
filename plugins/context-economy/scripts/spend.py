@@ -427,12 +427,17 @@ def lineage_of(option: Dict[str, Any]) -> str:
 
 def excluded_lineages(options: Dict[str, Any], name: Optional[str]) -> set:
     """Every lineage `--exclude-family` rules out: the named family's lineage,
-    or the name itself when it already is a lineage."""
+    or the name itself when it already is a lineage.
+
+    A generation (`gpt-5.6`) names no family, but it prefixes its models' ids.
+    It counts too: matching nothing would exclude nothing, silently.
+    """
     wanted = (name or "").strip().lower()
     if not wanted:
         return set()
     return {lineage_of(row) for row in options["models"]
-            if wanted in (str(row.get("family", "")).lower(), lineage_of(row))} or {wanted}
+            if wanted in (str(row.get("family", "")).lower(), lineage_of(row))
+            or (str(row.get("id", "")).lower() + "-").startswith(wanted + "-")} or {wanted}
 
 
 def select_models(options: Dict[str, Any], catalog: List[Dict[str, Any]],
