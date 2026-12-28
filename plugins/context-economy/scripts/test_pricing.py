@@ -207,10 +207,38 @@ options_rejects("preference for a model not tagged with that rung is rejected",
 options_rejects("unknown rung tag is rejected",
                 lambda o: o["models"][0].update(rungs=["premium"]),
                 "unknown rung")
-options_rejects("archetype starting above economy is rejected",
-                lambda o: o.update(archetypes={"reviewer": {"rung": "advanced",
+options_rejects("archetype starting at frontier is rejected",
+                lambda o: o.update(archetypes={"reviewer": {"rung": "frontier",
                                                             "effort": "default"}}),
                 "reach higher only by escalation")
+_advanced = options()
+_advanced["archetypes"] = {"composite": {"rung": "advanced", "effort": "default"}}
+pricing.validate_options(_advanced, pricing.Registry(snapshot()))
+check("archetype declaring an advanced start is accepted", True, True)
+
+
+def _positioned(o, order=None, **policy):
+    o["models"][0]["lineage"] = "l1"
+    o["archetypes"] = {"reviewer": dict({"rung": "economy", "effort": "default"}, **policy)}
+    if order is not None:
+        o["lineage_order"] = order
+
+
+options_rejects("unknown archetype position is rejected",
+                lambda o: _positioned(o, ["l1"], position="quaternary"),
+                "unknown position")
+options_rejects("the old requires_exclude_family field is rejected",
+                lambda o: _positioned(o, ["l1"], requires_exclude_family=True),
+                "declare a position")
+options_rejects("a positioned archetype without a lineage_order is rejected",
+                lambda o: _positioned(o, position="secondary"),
+                "needs a lineage_order")
+options_rejects("lineage_order naming no model's lineage is rejected",
+                lambda o: _positioned(o, ["l1", "ghost"], position="secondary"),
+                "no model option's lineage")
+options_rejects("lineage_order naming a lineage twice is rejected",
+                lambda o: _positioned(o, ["l1", "l1"], position="secondary"),
+                "twice")
 options_rejects("archetype with an absolute effort is rejected",
                 lambda o: o.update(archetypes={"verifier": {"rung": "economy",
                                                             "effort": "medium"}}),

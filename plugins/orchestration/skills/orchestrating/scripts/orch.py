@@ -1331,35 +1331,24 @@ def cmd_open(args: argparse.Namespace) -> int:
                 "; ".join(sorted({r.get("reason", "") for r in carried})))
 
     # Independence. A reviewer's model must come from a different lineage than
-    # the author of what it reviews -- two sizes of one lineage share its blind
-    # spots -- so the author is resolved here and excluded from the rung.
-    exclude: List[str] = []
+    # the authors of what it reviews -- two sizes of one lineage share its blind
+    # spots -- so the authors are resolved here and excluded from the rung.
+    position = archetype_position(archetype, policy)
+    authors: List[str] = []
     same_family_ok = str(args.same_family_ok or fields.get("same_family_ok") or "").strip()
-    if policy.get("requires_exclude_family") and not same_family_ok:
-        author = str(args.author_family or fields.get("author_family") or "").strip()
-        reviews = str(fields.get("reviews") or "").strip()
-        if not author and reviews:
-            repo_key_r = repo_identity(args.repo)[0]
-            for prog in [p["program"] for p in list_programs(repo_key_r)]:
-                for _, tdata in _read_all_trackers(repo_key_r, prog, True, "root"):
-                    for other in tdata["entries"]:
-                        if other["entry"] == reviews and other.get("spawned_model"):
-                            author = other["spawned_model"]
-            if not author:
-                raise OrchError(
-                    "brief reviews %r, but no open entry by that id recorded a "
-                    "spawned model. Name the author's family instead: "
-                    "author_family: <family> (for example claude-opus)." % reviews)
-        if not author:
+    if position != "primary":
+        authors = resolve_authors(args, fields, waived=bool(same_family_ok))
+        if not authors and not same_family_ok:
             raise OrchError(
                 "%s needs the author's family, because its independence is the "
                 "point: brief `author_family: <family>` or `reviews: <entry>`, or "
                 "--author-family. If no other lineage is reachable, say so: "
                 "--same-family-ok \"<why>\"." % archetype)
-        exclude = lineages_for(lineage_of_model(author) or author)
+    exclude = [] if same_family_ok else authors
     availability = availability_for(args.repo)
     dropped_models = availability_warning(model, exclude, availability)
-    resolved = rung_models(model, exclude, availability)
+    resolved, position_notes = lane_models(
+        model, position, authors, bool(same_family_ok), availability)
     if dropped_models:
         print("warning: %s rung excludes unavailable Claude candidates: %s"
               % (model, ", ".join(dropped_models)), file=sys.stderr)
@@ -1477,6 +1466,8 @@ def cmd_open(args: argparse.Namespace) -> int:
         "effort": effort,
         "start_effort": start_effort,
         "long_context": long_context,
+        "position": position,
+        "author_lineages": authors,
         "exclude_lineages": exclude,
         "same_family_ok": same_family_ok or None,
         "resolved_models": [row["model"] for row in resolved],
@@ -1533,6 +1524,7 @@ def cmd_open(args: argparse.Namespace) -> int:
              ", ".join(row["model"] for row in resolved),
              " [excluding lineage %s]" % ", ".join(exclude) if exclude else ""),
           file=sys.stderr)
+    print_notes(position_notes)
     if thinking_options:
         print("required thinkingOptionId by model: %s"
               % ", ".join("%s=%s" % pair for pair in sorted(thinking_options.items())),
@@ -1617,9 +1609,9 @@ def cmd_update(args: argparse.Namespace) -> int:
             raise OrchError("--model must be one of %s" % ", ".join(MODEL_RUNGS))
         entry["model"] = rung
         if entry.get("resolved_models") is not None:
-            entry["resolved_models"] = [
-                row["model"] for row in rung_models(
-                    rung, entry.get("exclude_lineages"), availability_for(args.repo))]
+            resolved, notes = entry_models(entry, rung, availability_for(args.repo))
+            entry["resolved_models"] = [row["model"] for row in resolved]
+            print_notes(notes)
             entry["resolved_thinking_options"] = resolved_thinking_options(
                 [{"model": model_id} for model_id in entry["resolved_models"]],
                 str(entry.get("effort") or "default"))
@@ -3458,6 +3450,46 @@ def rung_models(rung: str, exclude: Optional[List[str]] = None,
     return resolved
 
 
+def archetype_position(name: str, policy: Dict[str, Any]) -> str:
+    spend = _spend_module()
+    try:
+        return spend.archetype_position(name, policy)
+    except spend.SpendError as exc:
+        raise OrchError(str(exc))
+
+
+def lane_models(rung: str, position: str, authors: List[str], waived: bool,
+                availability: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """What a lane may spawn, in the order `spend models` ranks it."""
+    return _spend_module().rank_models(
+        catalogue(), rung, rung_models(rung, availability=availability),
+        position, set(authors), waived)
+
+
+def entry_models(entry: Dict[str, Any], rung: str, availability: Dict[str, Any]
+                 ) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """An open entry re-resolved at another rung, keeping position and authors.
+
+    Nothing usable is refused: an empty `resolved_models` reads to the spawn
+    guard as "nothing to enforce", which would admit the author's own lineage.
+    """
+    resolved, notes = lane_models(
+        rung, entry.get("position") or "primary",
+        entry.get("author_lineages") or entry.get("exclude_lineages") or [],
+        bool(entry.get("same_family_ok")), availability)
+    if not resolved:
+        raise OrchError(
+            "%s cannot move to %s: no usable candidate there after lineage and "
+            "local Claude availability policy. Choose another rung."
+            % (entry["entry"], rung))
+    return resolved, notes
+
+
+def print_notes(notes: List[str]) -> None:
+    for note in notes:
+        print("note: %s" % note, file=sys.stderr)
+
+
 def availability_for(repo: Optional[str]) -> Dict[str, Any]:
     """Read optional local policy; absence deliberately means no restriction."""
     return model_availability.policy(repo)
@@ -3513,16 +3545,43 @@ def expected_thinking_option(entry: Dict[str, Any],
     return model_effort_option(model_id, str(entry.get("effort") or "default"))
 
 
-def lineages_for(name: str) -> List[str]:
-    return sorted(_spend_module().excluded_lineages(catalogue(), name))
+def resolve_authors(args: argparse.Namespace, fields: Dict[str, Any],
+                    waived: bool) -> List[str]:
+    """The lineages that authored what a lane reviews, from whichever input names
+    them: --author-family, then `author_family:`, then `reviews:` entries.
 
-
-def lineage_of_model(model_id: Optional[str]) -> Optional[str]:
+    Every `reviews:` entry must resolve, or one author would drop out silently;
+    under the waiver the ones that do are enough. Entry ids repeat between
+    programs, so this lane's own program is searched before the others, and
+    every entry of that id found there counts.
+    """
     spend = _spend_module()
-    for row in catalogue()["models"]:
-        if row.get("id") == model_id:
-            return spend.lineage_of(row)
-    return None
+    names = (spend.family_names(args.author_family)
+             or spend.family_names(fields.get("author_family")))
+    reviewed_ids = [] if names else spend.family_names(fields.get("reviews"))
+    if reviewed_ids:
+        repo_key = repo_identity(args.repo)[0]
+        programs = [p["program"] for p in list_programs(repo_key)]
+        own = args.program or (resolve_program(repo_key, None, args.repo)
+                               if programs else None)
+
+        def entries_named(entry_id: str, among: List[str]) -> List[Dict[str, Any]]:
+            return [other for prog in among
+                    for _, tdata in _read_all_trackers(repo_key, prog, True, "root")
+                    for other in tdata["entries"] if other["entry"] == entry_id]
+
+        for reviewed in reviewed_ids:
+            found = (entries_named(reviewed, [p for p in programs if p == own])
+                     or entries_named(reviewed, programs))
+            spawned = [other["spawned_model"] for other in found
+                       if other.get("spawned_model")]
+            names += spawned
+            if not spawned and not waived:
+                raise OrchError(
+                    "brief reviews %r, but no open entry by that id recorded a "
+                    "spawned model. Name the author's family instead: "
+                    "author_family: <family> (for example claude-opus)." % reviewed)
+    return sorted(spend.author_lineages(catalogue(), names))
 
 
 _CONTEXT_SUFFIX = re.compile(r"\[[^\]]*\]$")
@@ -4223,9 +4282,9 @@ def cmd_escalate(args: argparse.Namespace) -> int:
     if target is not None:
         entry["model"] = target
         if entry.get("resolved_models") is not None:
-            entry["resolved_models"] = [
-                row["model"] for row in rung_models(
-                    target, entry.get("exclude_lineages"), availability_for(args.repo))]
+            resolved, notes = entry_models(entry, target, availability_for(args.repo))
+            entry["resolved_models"] = [row["model"] for row in resolved]
+            print_notes(notes)
         changes.append("%s -> %s" % (current, target))
     if effort is not None:
         entry["effort"] = effort
@@ -4948,8 +5007,15 @@ def _check_resolved(entry: Dict[str, Any], canonical: Optional[str],
                 "dial and escalation-only: `orch escalate %s --long-context "
                 "--scope task|attempt --reason ... --evidence ...` if the working "
                 "set genuinely does not fit." % (verb, entry["entry"], value, entry["entry"]))
-    if not allowed:
+    if allowed is None or (not allowed and not entry.get("exclude_lineages")):
         return None
+    if not allowed:
+        # Written before an empty resolution was refused. Nothing independent is
+        # recorded, which is not the same as nothing to enforce.
+        return ("%s %s, which excludes lineage %s and resolved to no model. Move it "
+                "to a rung that has one: `orch update %s --model <rung>`."
+                % (verb, entry["entry"], ", ".join(entry["exclude_lineages"]),
+                   entry["entry"]))
     if canonical is None:
         return ("%s %s names model %s, which does not resolve to a canonical id. "
                 "An alias is refused because what it names drifts, and an "
@@ -7213,9 +7279,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--evidence",
                     help="where that signal is: field:<brief field>, "
                          "entry:<id>, or a path")
-    sp.add_argument("--author-family",
+    sp.add_argument("--author-family", action="append",
                     help="for a reviewer: the family of what it reviews, whose "
-                         "whole lineage is excluded")
+                         "whole lineage is excluded; repeat it, or comma-separate, "
+                         "for several authors")
     sp.add_argument("--same-family-ok", metavar="REASON",
                     help="let a reviewer share the author's lineage, on record")
     common(sp)

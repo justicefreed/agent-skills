@@ -93,8 +93,8 @@ When a newer model replaces one in the map, the old one keeps its row with no
 rungs and a `superseded_by` naming the newcomer, so no rung offers it and
 `orch model check` sends a session still on it to the successor.
 `validate_options` enforces the policy as well as the shape: no archetype
-starts above `economy`, archetype effort is relative, and a rung's preference
-must be tagged with that rung. Done when `spend models` returns at least one
+starts at `frontier`, archetype effort is relative, a family position is one it
+knows, and a rung's preference must be tagged with that rung. Done when `spend models` returns at least one
 exact live slug for the intended rung or archetype.
 
 ## The table
@@ -108,7 +108,8 @@ them, and their prose lives in the orchestrating skill.
 |---|---|---|---|---|---|
 | **Implementer** | writes the change for one scoped item | scope creep into neighbouring items; edits a generated file instead of its source | economy / default | none | the change spans several files — then above-default effort; the brief names the subsystems the change spans, or a first attempt came back with the scope wrong — then advanced |
 | **Analyst** | traces behaviour, enumerates cases, builds an argument | confident narrative resting on an unverified premise | economy / default | none | the deliverable is an analytical document or report — then above-default effort; the argument is many hops deep, a premise is disputed, or a prior pass was refuted — then advanced |
-| **Reviewer** | judges an artifact someone else produced — code, a claim, a decision, a plan | agrees for the author's reason; or returns speculative nits with no evidence | economy / default | different family | see *Reviewing* below — family first, then rung |
+| **Reviewer** | judges an artifact someone else produced — code, a claim, a decision, a plan | agrees for the author's reason; or returns speculative nits with no evidence | economy / default | different family, secondary | see *Reviewing* below — family first, then rung |
+| **Composite reviewer** | judges a whole PR or branch of separately built, separately reviewed tasks | repeats the task reviews and misses what lies between the tasks | advanced / default | different family, tertiary | a pass demonstrably could not hold the whole composite — then frontier; see *Composite review* |
 | **Verifier** | runs the suite, the build, the assertions; reports numbers | reports a green that could not have gone red | economy / one-below-default | not the author | the guard cannot be made to go red and nobody knows why — then advanced |
 | **Verifier, low-risk** | re-runs a check whose pass/fail is mechanical and trivially re-checkable at intake | same, but it is caught at intake | minimal / lowest | not the author | any doubt at all — then it is the row above |
 | **Doc writer** | reports, review docs, structured artifacts | narrates the journey instead of the result | minimal / lowest | none | rarely — prefer a better outline over more thinking |
@@ -120,9 +121,10 @@ argument. They fail differently, so they carry different contracts.
 
 ## Reviewing
 
-One archetype covers every "second pair of eyes": a code review, a premise
-audit, a contrasting opinion, a second opinion on a decision. The object
-differs; the rule does not.
+`reviewer` covers every "second pair of eyes" on one piece of work: a code
+review, a premise audit, a contrasting opinion, a second opinion on a decision.
+The object differs; the rule does not. `composite-reviewer` follows the same
+rule one family position further out.
 
 - **Independence is what you are buying, so it is mandatory.** Always a fresh
   context; never the author's session. A different *lineage* from the *author*
@@ -130,13 +132,24 @@ differs; the rule does not.
   with `spend models --archetype reviewer --exclude-family <author's family>`,
   which rules out the family's whole lineage: excluding `claude-opus` excludes
   `claude-sonnet` too, because two sizes of one lineage share its blind spots. The
-  selector refuses the archetype without it. When no other family is
-  reachable, `--same-family-ok "<why>"` waives it and puts the reason on
-  record; never fall back silently.
+  selector refuses the archetype without it. Name several authors by repeating
+  the flag. When no other family is reachable, `--same-family-ok "<why>"`
+  waives the rule and puts the reason on record: the authors' lineages are then
+  admitted, ranked behind every independent one. Never fall back silently.
+- **Family position picks among the other lineages.** An archetype is `primary`
+  (no lineage constraint: every non-reviewer), `secondary` or `tertiary`. The
+  catalogue orders `claude`, `gpt`, `gemini`; with every author's lineage
+  removed, `secondary` is the first left and `tertiary` the second, or the only
+  one. So Claude's work is reviewed by GPT and its composite by Gemini.
+  Lineages outside the order come last, and the rung's preferences rank models
+  within a lineage. When the intended lineage has no usable model, the output
+  says which is used instead: a later one in the order, else an earlier one,
+  else one outside it.
 - **The rung follows the brief's specificity, not the author's rung.** A review
   whose brief enumerates the sites, the rulings it must hold the change to, and
   the mutations or counter-examples it must try is economy work. A brief that
-  can only say "find anything" is the one pre-dispatch case for `advanced` —
+  can only say "find anything" is the one pre-dispatch case for running
+  `reviewer` at `advanced` —
   but first try to narrow it; a narrower brief is cheaper than a higher rung
   and compounds. Matching the author's rung would import every escalation the
   author earned into a job that did not earn it.
@@ -155,6 +168,23 @@ For a premise audit specifically, **capability is not the lever** — an auditor
 that shares your model's training and your context's framing agrees with you
 for exactly the reason you are wrong, and a higher rung of the same family does
 not fix that.
+
+## Composite review
+
+A task review holds one change to its own brief, so it cannot see what only the
+assembled work shows: tasks that conflict, duplicate each other or leave a gap
+between them. `composite-reviewer` looks for those. It takes a third family
+because the authors and the task reviewers have each already brought theirs. Its
+position counts from the authors only, so that holds when the task reviews ran
+on the secondary family, and nothing checks that they did. It is the one
+archetype declared to start at `advanced`, because its object is larger and more
+connected than any one task.
+
+Whether to run one is the orchestrator's call, not a step every PR takes. It
+fits when several separately built tasks interact. It adds little for a
+single-task PR, loosely related changes, or a repo where another tool (Greptile
+on GitHub, say) already reviews the whole PR well. Point it at the task reviews'
+findings so it does not repeat them.
 
 ## Why the anchor is `economy`
 

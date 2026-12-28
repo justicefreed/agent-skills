@@ -1,6 +1,11 @@
 {
   "schema_version": 3,
   "updated": "2026-12-28",
+  "lineage_order": [
+    "claude",
+    "gpt",
+    "gemini"
+  ],
   "preferences": {
     "minimal": [
       "claude-haiku-5-5",
@@ -8,15 +13,17 @@
     ],
     "economy": [
       "claude-sonnet-5-6",
+      "gpt-6.2-sol",
       "gpt-6.1-terra"
     ],
     "advanced": [
       "claude-opus-5-6",
-      "gpt-6.2-sol",
+      "gpt-6.3-astra",
       "gemini-4-neon"
     ],
     "frontier": [
-      "claude-opus-5-6"
+      "claude-opus-5-6",
+      "gpt-6.3-astra"
     ]
   },
   "archetypes": {
@@ -48,8 +55,19 @@
       ],
       "rung": "economy",
       "effort": "default",
-      "requires_exclude_family": true,
+      "position": "secondary",
       "escalate": "switch family first when a pass found nothing and you have specific reason to doubt it; advanced only when the brief cannot enumerate targets, or a pass missed a many-hop interaction"
+    },
+    "composite-reviewer": {
+      "aliases": [
+        "composite-review",
+        "pr-reviewer",
+        "pr-review"
+      ],
+      "rung": "advanced",
+      "effort": "default",
+      "position": "tertiary",
+      "escalate": "frontier only after a pass demonstrably could not hold the whole composite together"
     },
     "verifier": {
       "aliases": [
@@ -251,7 +269,7 @@
       "rungs": [
         "economy"
       ],
-      "use": "economy tier: the preferred general-purpose anchor for scoped agent work"
+      "use": "economy tier: general-purpose scoped agent work; ranked after GPT-6.2 Sol"
     },
     {
       "id": "gemini-4-neon",
@@ -261,7 +279,7 @@
       "rungs": [
         "advanced"
       ],
-      "use": "advanced tier: complex, interconnected work; an alternative to Opus and Sol, and independent of both the Claude and GPT lineages"
+      "use": "advanced tier: complex, interconnected work; an alternative to Opus and Astra, and independent of both the Claude and GPT lineages"
     },
     {
       "id": "gemini-3.1-pro-preview",
@@ -298,10 +316,20 @@
       "family": "gpt-sol",
       "lineage": "gpt",
       "rungs": [
+        "economy"
+      ],
+      "use": "economy tier: the preferred GPT anchor for scoped agent work"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "provider": "openai",
+      "family": "gpt-astra",
+      "lineage": "gpt",
+      "rungs": [
         "advanced",
         "frontier"
       ],
-      "use": "advanced tier for sustained work; designated frontier model after a demonstrated capability limit"
+      "use": "advanced and frontier tiers: the preferred GPT. Token price is above Opus 5.6; real-world cost per task is similar or lower in Justice's judgement, not a measurement"
     },
     {
       "id": "claude-opus-4-8",

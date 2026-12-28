@@ -30,8 +30,11 @@ OPTIONS_SCHEMA_VERSION = 3
 # name effort relative to the model, because an absolute `medium` means a
 # different thing on every model and silently erased the verifier's step down.
 OPTION_RUNGS = ("minimal", "economy", "advanced", "frontier")
-ARCHETYPE_START_RUNGS = ("minimal", "economy")
+ARCHETYPE_START_RUNGS = ("minimal", "economy", "advanced")
 ARCHETYPE_EFFORTS = ("lowest", "one-below-default", "default")
+# Where an archetype stands relative to the authors of what it works on;
+# `spend.rank_models` turns it into an order over `lineage_order`.
+ARCHETYPE_POSITIONS = ("primary", "secondary", "tertiary")
 GENERATOR_VERSION = "2"
 ROUTE_SOURCES = {
     "vercel": "https://ai-gateway.vercel.sh/v1/models",
@@ -726,11 +729,29 @@ def validate_options(options: Dict[str, Any], registry: Registry) -> None:
             if rung not in tagged[model_id]:
                 raise PricingError("preference %s -> %r is not tagged %s in its model row"
                                    % (rung, model_id, rung))
+    order = options.get("lineage_order") or []
+    lineages = {row.get("lineage") or row.get("family") for row in models}
+    if len(set(order)) != len(order):
+        raise PricingError("lineage_order names a lineage twice: %s" % ", ".join(order))
+    for lineage in order:
+        if lineage not in lineages:
+            raise PricingError("lineage_order names %r, which is no model option's lineage"
+                               % lineage)
     for name, policy in (options.get("archetypes") or {}).items():
         if policy.get("rung") not in ARCHETYPE_START_RUNGS:
             raise PricingError("archetype %r starts at %r; archetypes start at %s and "
                                "reach higher only by escalation"
-                               % (name, policy.get("rung"), " or ".join(ARCHETYPE_START_RUNGS)))
+                               % (name, policy.get("rung"), ", ".join(ARCHETYPE_START_RUNGS)))
+        if "requires_exclude_family" in policy:
+            raise PricingError("archetype %r uses requires_exclude_family; declare a "
+                               "position instead" % name)
+        position = policy.get("position", "primary")
+        if position not in ARCHETYPE_POSITIONS:
+            raise PricingError("archetype %r has unknown position %r: %s"
+                               % (name, position, ", ".join(ARCHETYPE_POSITIONS)))
+        if position != "primary" and not order:
+            raise PricingError("archetype %r is %s, which needs a lineage_order"
+                               % (name, position))
         if policy.get("effort") not in ARCHETYPE_EFFORTS:
             raise PricingError("archetype %r effort %r must be relative: %s"
                                % (name, policy.get("effort"), ", ".join(ARCHETYPE_EFFORTS)))

@@ -595,7 +595,7 @@ _every_model = [{"slug": row["id"], "default_reasoning_level": "medium",
 check_same("frontier selects only the designated models",
            sorted(row["model"] for row in spend.select_models(
                _shipped, _every_model, "frontier", "default")),
-           ["claude-opus-5-6", "gpt-6.2-sol"])
+           ["claude-opus-5-6", "gpt-6.3-astra"])
 check_same("no rung selects the off-ladder frontier model",
            [rung for rung in spend.MODEL_RUNGS
             if "claude-fable-5-2" in [row["model"] for row in spend.select_models(
@@ -610,19 +610,26 @@ check_same("every rung offers only the newest GPT model of each size",
            sorted({row["model"] for rung in spend.MODEL_RUNGS
                    for row in spend.select_models(_shipped, _every_model, rung, "default")
                    if row["model"].startswith("gpt-")}),
-           ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"])
-check_same("advanced ranks Opus, then Sol, then Neon",
+           ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"])
+check_same("advanced ranks Opus, then Astra, then Neon",
            [row["model"] for row in spend.select_models(
                _shipped, _every_model, "advanced", "default")][:3],
-           ["claude-opus-5-6", "gpt-6.2-sol", "gemini-4-neon"])
-check_same("an advanced review of Claude work goes to Sol, then Neon",
+           ["claude-opus-5-6", "gpt-6.3-astra", "gemini-4-neon"])
+check_same("economy ranks Sonnet, then Sol, then Terra",
+           [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "economy", "default")][:3],
+           ["claude-sonnet-5-6", "gpt-6.2-sol", "gpt-6.1-terra"])
+check_same("Sol is economy only",
+           next(row["rungs"] for row in _shipped["models"] if row["id"] == "gpt-6.2-sol"),
+           ["economy"])
+check_same("an advanced review of Claude work goes to Astra, then Neon",
            [row["model"] for row in spend.select_models(
                _shipped, _every_model, "advanced", "default", "claude-opus")][:2],
-           ["gpt-6.2-sol", "gemini-4-neon"])
-check_same("an advanced review of GPT work can go to Neon but not Sol",
+           ["gpt-6.3-astra", "gemini-4-neon"])
+check_same("an advanced review of GPT work can go to Neon but not Astra",
            [m in [row["model"] for row in spend.select_models(
                _shipped, _every_model, "advanced", "default", "gpt-sol")]
-            for m in ("gemini-4-neon", "gpt-6.2-sol")], [True, False])
+            for m in ("gemini-4-neon", "gpt-6.3-astra")], [True, False])
 for _name in ("gpt-5.6", "gpt-6.1", "gpt-terra", "gpt-6.1-terra", "gpt"):
     check_same("excluding %s excludes every GPT" % _name,
                spend.excluded_lineages(_shipped, _name), {"gpt"})
@@ -688,26 +695,177 @@ check_same("reviewer resolves to a different family from the author",
 _waived = _spend_models("--archetype", "reviewer", "--same-family-ok", "only claude reachable")
 check_same("--same-family-ok waives the family rule and records why",
            json.loads(_waived.stdout)["same_family_ok"], "only claude reachable")
+_full_catalog = transcript([])
+with open(_full_catalog, "w") as fh:
+    json.dump({"models": _every_model}, fh)
+
+
+def _spend_first(archetype, *argv):
+    done = subprocess.run(
+        [sys.executable, os.path.join(HERE, "spend.py"), "models", "--catalog",
+         _full_catalog, "--harness", "cursor", "--format", "json", "--archetype",
+         archetype] + list(argv), capture_output=True, text=True,
+        stdin=subprocess.DEVNULL, timeout=60)
+    return json.loads(done.stdout)["models"][0]["model"]
+
+
+_author_flags = (["--exclude-family", "claude-opus"], ["--exclude-family", "gpt"],
+                 ["--exclude-family", "claude", "--exclude-family", "gpt"])
+check_same("spend models: reviewer across the three author sets",
+           [_spend_first("reviewer", *flags) for flags in _author_flags],
+           ["gpt-6.2-sol", "claude-sonnet-5-6", "gemini-3.8-flash"])
+check_same("spend models: composite reviewer across the three author sets",
+           [_spend_first("pr-reviewer", *flags) for flags in _author_flags],
+           ["gemini-4-neon"] * 3)
+check_same("spend models takes a comma list too",
+           _spend_first("reviewer", "--exclude-family", "claude,gpt"), "gemini-3.8-flash")
+_no_gpt_catalog = transcript([])
+with open(_no_gpt_catalog, "w") as fh:
+    json.dump({"models": [{"slug": "claude-sonnet-5-6"}, {"slug": "gemini-3.8-flash"}]}, fh)
+
+
+def _spend_text(catalog):
+    return subprocess.run(
+        [sys.executable, os.path.join(HERE, "spend.py"), "models", "--catalog", catalog,
+         "--harness", "cursor", "--archetype", "reviewer", "--exclude-family", "claude"],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60).stdout
+
+
+check_same("the text output notes a fallback, and is silent otherwise",
+           ["NOTE: gpt is the secondary lineage" in _spend_text(_no_gpt_catalog),
+            "NOTE:" in _spend_text(_review_catalog)], [True, False])
+_claude_catalog = transcript([])
+with open(_claude_catalog, "w") as fh:
+    json.dump({"models": [{"slug": "claude-sonnet-5-6"}]}, fh)
+_blank = subprocess.run(
+    [sys.executable, os.path.join(HERE, "spend.py"), "models", "--catalog",
+     _claude_catalog, "--harness", "cursor", "--archetype", "reviewer",
+     "--exclude-family", "claude", "--same-family-ok", "  "],
+    capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+check_same("a blank waiver reason waives nothing",
+           (_blank.stdout, "no economy models" in _blank.stderr), ("", True))
 check_same("--rung without --effort asks for the model's own default effort",
            json.loads(_spend_models("--rung", "economy").stdout)["effort"], "default")
+
+# Family position. The catalogue's order is claude, gpt, gemini; positions count
+# from what is left after every author's lineage is removed.
+def _ranked(archetype, authors, available=None, waived=False):
+    policy = _shipped["archetypes"][archetype]
+    catalog = [row for row in _every_model
+               if available is None or row["slug"] in available]
+    rows, notes = spend.rank_models(
+        _shipped, policy["rung"],
+        spend.select_models(_shipped, catalog, policy["rung"], policy["effort"]),
+        policy["position"], spend.author_lineages(_shipped, authors), waived)
+    return [row["model"] for row in rows], notes
+
+
+_AUTHORS = (["claude-opus"], ["gpt"], ["claude", "gpt"])
+check_same("reviewer: the secondary lineage for Claude, GPT and both authors",
+           [_ranked("reviewer", authors)[0][0] for authors in _AUTHORS],
+           ["gpt-6.2-sol", "claude-sonnet-5-6", "gemini-3.8-flash"])
+check_same("composite reviewer: the tertiary lineage, or the only one left",
+           [_ranked("composite-reviewer", authors)[0][0] for authors in _AUTHORS],
+           ["gemini-4-neon"] * 3)
+check_same("with everything reachable nothing needs saying",
+           [_ranked(name, authors)[1] for authors in _AUTHORS
+            for name in ("reviewer", "composite-reviewer")], [[]] * 6)
+check_same("lineages outside the order follow the ordered ones",
+           _ranked("reviewer", "claude")[0],
+           ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gemini-3.8-flash",
+            "kimi-k2.7-code"])
+check_same("one author value, a list and a comma list name the same authors",
+           [spend.author_lineages(_shipped, value) for value in
+            ("claude-opus", ["claude-opus"], "claude-opus,gpt", ["claude", "gpt-sol"])],
+           [{"claude"}, {"claude"}, {"claude", "gpt"}, {"claude", "gpt"}])
+
+check_same("an author pasted as spawned, or off the option map, is still excluded",
+           [spend.author_lineages(_shipped, name) for name in
+            ("claude/claude-sonnet-5-6", "claude-sonnet-5-6[1m]",
+             "claude-ocx-cursor--gpt-6.1-terra", "claude-opus-9", "gemini-4-carbon",
+             "gpt-6-astra")],
+           [{"claude"}, {"claude"}, {"gpt"}, {"claude"}, {"gemini"}, {"gpt"}])
+check_same("with every ordered lineage an author, using an outsider is said",
+           _ranked("reviewer", "claude,gpt,gemini")[1],
+           ["every ordered lineage authored this work, so there is no secondary one; "
+            "using kimi"])
+
+_no_gemini, _notes = _ranked("composite-reviewer", "claude",
+                             available=("gpt-6.3-astra", "kimi-k3"))
+check_same("an unreachable tertiary falls back to the ordered lineage before outsiders",
+           _no_gemini, ["gpt-6.3-astra", "kimi-k3"])
+check_same("and says which lineage was intended and which is used",
+           _notes, ["gemini is the tertiary lineage here but has no usable advanced "
+                    "model; using gpt"])
+_no_gpt, _notes = _ranked("reviewer", "claude",
+                          available=("claude-sonnet-5-6", "gemini-3.8-flash"))
+check_same("an unreachable secondary falls to the next, noted",
+           (_no_gpt, len(_notes), "using gemini" in _notes[0]),
+           (["gemini-3.8-flash"], 1, True))
+_claude_only = ("claude-sonnet-5-6", "claude-opus-5-6")
+check_same("only the author's lineage reachable: nothing without the waiver",
+           _ranked("reviewer", "claude", available=_claude_only)[0], [])
+_waived_rows, _notes = _ranked("reviewer", "claude", available=_claude_only, waived=True)
+check_same("the waiver admits it", _waived_rows, ["claude-sonnet-5-6"])
+check_same("and says it is an author's lineage",
+           any("author's lineage" in note for note in _notes), True)
+check_same("waived, an independent lineage still ranks ahead of the author's",
+           _ranked("reviewer", "claude", waived=True)[0][:1]
+           + _ranked("reviewer", "claude", waived=True)[0][-1:],
+           ["gpt-6.2-sol", "claude-haiku-5-5"])
+_leaks = []
+for _name, _policy in _shipped["archetypes"].items():
+    if _policy.get("position", "primary") == "primary":
+        continue
+    for _authors in ("claude", "gpt", "gemini", "claude,gpt", "claude,gpt,gemini"):
+        for _only in [None] + [(row["slug"],) for row in _every_model]:
+            _excluded = spend.author_lineages(_shipped, _authors)
+            _leaks += [m for m in _ranked(_name, _authors, available=_only)[0]
+                       if spend.excluded_lineages(_shipped, m) & _excluded]
+check_same("no author's lineage is ever returned without the waiver", _leaks, [])
+check_same("an author the catalogue cannot place is said, not silently ignored",
+           any("nothing is excluded" in note for note in _ranked("reviewer", "human")[1]),
+           True)
+
+
+def _position_refused(policy):
+    try:
+        spend.archetype_position("x", policy)
+    except spend.SpendError:
+        return True
+    return False
+
+
+check_same("an unknown position or the old field is refused at selection time",
+           [_position_refused({"position": "quaternary"}),
+            _position_refused({"requires_exclude_family": True}),
+            _position_refused({})], [True, True, False])
 
 # rungs.md's table is the prose owner of the catalogue and model-options.json
 # its machine form. Two copies of one table drifted before (verifier effort,
 # missing archetypes); this fails the moment they disagree again.
 _ROW_KEYS = {"Implementer": "implementer", "Analyst": "analyst", "Reviewer": "reviewer",
+             "Composite reviewer": "composite-reviewer",
              "Verifier": "verifier", "Verifier, low-risk": "verifier-low-risk",
              "Doc writer": "doc-writer", "Inventory / cleanup": "inventory"}
 with open(os.path.join(os.path.dirname(HERE), "skills", "delegating-economically",
                        "references", "rungs.md"), encoding="utf-8") as fh:
-    _doc_rows = {}
+    _doc_rows, _doc_positions = {}, {}
     for line in fh:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) == 6 and cells[0].startswith("**"):
-            _doc_rows[_ROW_KEYS.get(cells[0].strip("*"), cells[0])] = cells[3]
+            _key = _ROW_KEYS.get(cells[0].strip("*"), cells[0])
+            _doc_rows[_key] = cells[3]
+            _doc_positions[_key] = next(
+                (word for word in ("secondary", "tertiary") if word in cells[4]), "primary")
 check_same("rungs.md table and model-options.json agree on rung / effort",
            _doc_rows,
            {key: "%s / %s" % (_shipped["archetypes"][key]["rung"],
                               _shipped["archetypes"][key]["effort"])
+            for key in _ROW_KEYS.values()})
+check_same("rungs.md table and model-options.json agree on family position",
+           _doc_positions,
+           {key: _shipped["archetypes"][key].get("position", "primary")
             for key in _ROW_KEYS.values()})
 
 for path in _tmp:
