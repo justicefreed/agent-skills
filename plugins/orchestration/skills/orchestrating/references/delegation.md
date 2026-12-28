@@ -13,7 +13,8 @@ Four decisions, in dependency order. Each one narrows the next.
 | mid-run coordination or heartbeats help | |
 
 **Required**, not merely preferred, for the durable substrate: a worker needing a branch or worktree
-distinct from the parent's, or a workspace a human will review.
+distinct from the parent's, or a workspace a human will review. Work going to a family other than the
+session's own also goes there (`rungs.md`, *Reviewing*).
 
 The sharp distinction: in-harness subagents can often be given a *temporary, auto-cleaned* worktree,
 which is enough for isolation but not for review. Isolation is not the discriminator — **durability

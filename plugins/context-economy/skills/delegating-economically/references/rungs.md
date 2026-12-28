@@ -97,6 +97,16 @@ starts at `frontier`, archetype effort is relative, a family position is one it
 knows, and a rung's preference must be tagged with that rung. Done when `spend models` returns at least one
 exact live slug for the intended rung or archetype.
 
+**Effort defaults.** A row's `effort_options` turns the policy levels into that
+model's own thinking options. `default` is what the model's *maker* recommends
+(OpenAI, Google, Moonshot, Anthropic), not the host's
+`defaultThinkingOptionId`: a host sets its own, and Cursor reports `high` for
+several models whose makers recommend `medium`. A row with no map, because it
+has no dial or none has been seen live, takes the host's default. Whenever the
+catalogue or pricing is refreshed, also re-check each mapped model's `default`
+against its maker's documentation, and that every mapped option is still offered
+live.
+
 ## The table
 
 This table is the prose owner of the catalogue; `model-options.json` is its
@@ -168,6 +178,10 @@ For a premise audit specifically, **capability is not the lever** — an auditor
 that shares your model's training and your context's framing agrees with you
 for exactly the reason you are wrong, and a higher rung of the same family does
 not fix that.
+
+**Another family goes through Paseo.** Work that goes to a family other than the
+session's own is spawned through Paseo, not a harness's native subagents, which
+is where every non-`primary` archetype lands.
 
 ## Composite review
 

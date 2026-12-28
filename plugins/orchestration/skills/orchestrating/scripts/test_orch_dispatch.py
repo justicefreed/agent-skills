@@ -345,9 +345,13 @@ check_true("a RETUNE above the recorded rung is refused",
                        {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}})))
 run(root3, "escalate", e3, "--to", "advanced", "--scope", "attempt",
     "--reason", "guard cannot be made to go red", "--evidence", "entry:%s" % e3)
-check_same("after `orch escalate` the same RETUNE is allowed",
+check_true("after `orch escalate`, Opus still needs its mapped thinking option",
+           denied(hook(root3, "mcp__paseo__update_agent",
+                       {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}})))
+check_same("and with it the same RETUNE is allowed",
            hook(root3, "mcp__paseo__update_agent",
-                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}}), None)
+                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6",
+                                                    "thinkingOptionId": "high"}}), None)
 
 advice = [hook(root3, "mcp__paseo__send_agent_prompt",
                {"agentId": "agent-3", "prompt": "round"})
@@ -631,6 +635,36 @@ check_true("a waived reviewer may use the author's lineage, ranked behind the ot
            and "claude-sonnet-5-6" in lane["resolved_models"]
            and lane["exclude_lineages"] == [])
 
+
+# --------------------------------------------------------------------------- #
+# A default-effort lane carries the maker's default, not the host's.
+# --------------------------------------------------------------------------- #
+
+root9 = make_repo()
+code, lane, err = open_lane("eff-r.md", archetype="reviewer", author_family="claude")
+check_true("open prints Sol's default as medium", "gpt-6.2-sol=medium" in err)
+check_true("and names the unmapped candidate, without refusing",
+           code == 0 and "no effort mapping for kimi-k2.7-code:" in err)
+check_true("no shared thinkingOptionId is suggested when a candidate has no map",
+           '"thinkingOptionId"' not in err)
+code, comp, err = open_lane("eff-c.md", archetype="composite-reviewer",
+                            author_family="claude")
+check_true("a composite review prints Neon high and Kimi K3 max",
+           "gemini-4-neon=high" in err and "kimi-k3=max" in err)
+
+
+def spawn_sol(thinking):
+    settings = {"modeId": "auto"}
+    if thinking:
+        settings["thinkingOptionId"] = thinking
+    return hook(root9, "mcp__paseo__create_agent",
+                {"title": "w", "initialPrompt": "go", "provider": "cursor/gpt-6.2-sol",
+                 "labels": {"orch_entry": lane["entry"]}, "settings": settings})
+
+
+check_true("the guard refuses Sol with no thinking option", denied(spawn_sol(None)))
+check_true("and Sol at the host's high", denied(spawn_sol("high")))
+check_true("and admits medium", not denied(spawn_sol("medium")))
 
 if FAILURES:
     print("  %d FAILURE(S): %s" % (len(FAILURES), ", ".join(FAILURES)))

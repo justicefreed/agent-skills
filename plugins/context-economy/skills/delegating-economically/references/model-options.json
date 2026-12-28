@@ -145,6 +145,12 @@
       "provider": "openai",
       "family": "gpt-luna",
       "lineage": "gpt",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "minimal",
         "economy"
@@ -182,6 +188,12 @@
       "provider": "google",
       "family": "gemini",
       "lineage": "gemini",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "economy"
       ],
@@ -266,6 +278,12 @@
       "provider": "openai",
       "family": "gpt-terra",
       "lineage": "gpt",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "economy"
       ],
@@ -276,6 +294,12 @@
       "provider": "google",
       "family": "gemini-neon",
       "lineage": "gemini",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "medium",
+        "default": "high",
+        "above-default": "xhigh"
+      },
       "rungs": [
         "advanced"
       ],
@@ -296,6 +320,12 @@
       "provider": "moonshot",
       "family": "kimi",
       "lineage": "kimi",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "high",
+        "default": "max",
+        "above-default": "max"
+      },
       "rungs": [
         "advanced"
       ],
@@ -315,6 +345,12 @@
       "provider": "openai",
       "family": "gpt-sol",
       "lineage": "gpt",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "economy"
       ],
@@ -325,6 +361,12 @@
       "provider": "openai",
       "family": "gpt-astra",
       "lineage": "gpt",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "advanced",
         "frontier"
@@ -363,6 +405,12 @@
       "provider": "anthropic",
       "family": "claude-opus",
       "lineage": "claude",
+      "effort_options": {
+        "lowest": "low",
+        "one-below-default": "low",
+        "default": "medium",
+        "above-default": "high"
+      },
       "rungs": [
         "advanced",
         "frontier"

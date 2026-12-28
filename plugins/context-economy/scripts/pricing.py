@@ -879,7 +879,8 @@ def candidate_refresh(provider: str, offline: bool) -> Dict[str, Any]:
         "record_count": len(decoded.get("data", [])) if isinstance(decoded.get("data"), list) else None,
         "status": "candidate-only",
         "warning": ("Downloaded data is not activated. Route mapping, cache semantics, "
-                    "and material price changes require manual review."),
+                    "material price changes and each mapped model's recommended effort "
+                    "(delegating-economically references/rungs.md) require manual review."),
     }
 
 

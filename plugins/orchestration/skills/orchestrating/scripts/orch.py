@@ -1529,6 +1529,10 @@ def cmd_open(args: argparse.Namespace) -> int:
         print("required thinkingOptionId by model: %s"
               % ", ".join("%s=%s" % pair for pair in sorted(thinking_options.items())),
               file=sys.stderr)
+    unmapped = [row["model"] for row in resolved if row["model"] not in thinking_options]
+    if unmapped:
+        print_notes(["no effort mapping for %s: the host's own default applies"
+                     % ", ".join(unmapped)])
     if _spend_module().pricing_module().detect_harness(None)["harness"] == "claude-code":
         hints = agent_spawn_hints(entry["resolved_models"])
         print("as a Claude Code subagent: %s, with the line `%s: %s` in its prompt%s"
@@ -1543,7 +1547,7 @@ def cmd_open(args: argparse.Namespace) -> int:
         print("flags: " + " ".join(flags), file=sys.stderr)
     if not args.agent_id:
         settings_hint = {"modeId": mode}
-        if len(set(thinking_options.values())) == 1:
+        if not unmapped and len(set(thinking_options.values())) == 1:
             settings_hint["thinkingOptionId"] = next(iter(thinking_options.values()))
         print("recorded before spawn. Spawn with provider <provider>/<one of the "
               "models above>, settings %s and labels %s -- the spawn guard "

@@ -744,6 +744,13 @@ _blank = subprocess.run(
     capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
 check_same("a blank waiver reason waives nothing",
            (_blank.stdout, "no economy models" in _blank.stderr), ("", True))
+_no_agents = subprocess.run(
+    [sys.executable, os.path.join(HERE, "spend.py"), "models", "--archetype", "reviewer",
+     "--exclude-family", "claude", "--harness", "claude-code", "--agents-dir",
+     tempfile.mkdtemp()], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+    timeout=60)
+check_same("no cross-family candidate under Claude Code points at Paseo",
+           (_no_agents.stdout, "through Paseo" in _no_agents.stderr), ("", True))
 check_same("--rung without --effort asks for the model's own default effort",
            json.loads(_spend_models("--rung", "economy").stdout)["effort"], "default")
 
@@ -840,6 +847,29 @@ check_same("an unknown position or the old field is refused at selection time",
            [_position_refused({"position": "quaternary"}),
             _position_refused({"requires_exclude_family": True}),
             _position_refused({})], [True, True, False])
+
+# `default` is the maker's recommendation, so it is pinned here rather than
+# read from a host: Cursor reports `high` for several of these.
+_LEVELS = ("lowest", "one-below-default", "default", "above-default")
+_MAKER_DEFAULTS = dict(
+    {name: ("low", "low", "medium", "high") for name in (
+        "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra",
+        "gemini-3.8-flash", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5")},
+    **{"gemini-4-neon": ("low", "medium", "high", "xhigh"),
+       "kimi-k3": ("low", "high", "max", "max")})
+check_same("every rung model with a dial maps each level to the ruled option",
+           {row["id"]: tuple(row["effort_options"][level] for level in _LEVELS)
+            for row in _shipped["models"] if row["rungs"] and row.get("effort_options")},
+           _MAKER_DEFAULTS)
+check_same("the mapped default wins over the host's own",
+           spend.select_models(
+               _shipped, [{"slug": "gpt-6.2-sol", "default_reasoning_level": "high",
+                           "supported_reasoning_levels": [
+                               {"effort": "medium"}, {"effort": "high"}]}],
+               "economy", "default")[0]["effort"], "medium")
+check_same("and is reported where the host lists no levels at all",
+           spend.select_models(_shipped, [{"slug": "gemini-4-neon"}],
+                               "advanced", "default")[0]["effort"], "high")
 
 # rungs.md's table is the prose owner of the catalogue and model-options.json
 # its machine form. Two copies of one table drifted before (verifier effort,

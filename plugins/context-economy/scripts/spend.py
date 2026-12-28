@@ -554,13 +554,17 @@ def select_models(options: Dict[str, Any], catalog: List[Dict[str, Any]],
         model = reachable.get(option.get("id", ""))
         if model is None:
             continue
+        # A mapped option is the ruled value; the catalogue's own default is
+        # the host's, which can differ from the maker's.
+        mapped = (option.get("effort_options") or {}).get(effort)
+        supported = _supported_efforts(model)
         selected.append({
             "model": option["id"],
             "catalog_slug": model["slug"],
             "family": option.get("family"),
             "rung": rung,
-            "effort": choose_effort(
-                effort, _supported_efforts(model), model.get("default_reasoning_level")),
+            "effort": mapped if mapped and (not supported or mapped in supported)
+            else choose_effort(effort, supported, model.get("default_reasoning_level")),
             "use": option.get("use"),
         })
     selected.sort(key=lambda row: _preference_rank(options, rung, row["model"]))
@@ -605,9 +609,12 @@ def cmd_models(args: argparse.Namespace) -> int:
         position, authors, bool(same_family_ok) and position != "primary")
     if not selected:
         raise SpendError(
-            "no %s models from the option map are present in %s%s"
+            "no %s models from the option map are present in %s%s%s"
             % (rung, source, " outside lineage %s" % ", ".join(sorted(authors))
-               if authors else ""))
+               if authors else "",
+               ". Another family is spawned through Paseo, not a Claude Code "
+               "subagent" if harness == "claude-code" and position != "primary"
+               else ""))
 
     if harness == "claude-code":
         agent_index = pricing.index_agents_by_model(
