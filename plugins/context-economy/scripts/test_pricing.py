@@ -291,13 +291,13 @@ check("an economy model dearer on cache reads than its lineage's advanced is war
       pricing.rung_order_warnings(_order_options, _order_snapshot),
       ["economy cheap costs more than advanced dear for cache_read on r (0.50 > 0.20)"])
 haiku = pricing.eligibility(shipped, shipped_options, "claude-haiku-5-5",
-                            "claude-opus-5-5", 2, NOW, "claude-code")
+                            "claude-opus-5-6", 2, NOW, "claude-code")
 check("claude-code prices haiku on the anthropic route", haiku["target_route"], "anthropic")
 check("claude-code haiku verdict is computed", "per_million" in haiku, True)
 check("claude-code haiku is not rejected for a missing price",
       any("no reviewed price" in r for r in haiku["reasons"]), False)
 check("haiku alias translates under claude-code",
-      pricing.eligibility(shipped, shipped_options, "haiku", "claude-opus-5-5", 2, NOW,
+      pricing.eligibility(shipped, shipped_options, "haiku", "claude-opus-5-6", 2, NOW,
                           "claude-code")["target_model"], "claude-haiku-5-5")
 
 # A length-priced target is judged at its long-prompt set: a switch carries
@@ -408,7 +408,7 @@ check("claude-code models all carry a spawn field",
 check("claude-code haiku spawns via its alias even beside its own agent definition",
       next((row["spawn"] for row in _cc_models["models"]
             if row["model"] == "claude-haiku-5-5"), None),
-      {"kind": "alias", "value": "haiku", "alias_table": "2026-11-19", "route": "anthropic"})
+      {"kind": "alias", "value": "haiku", "alias_table": "2026-12-28", "route": "anthropic"})
 
 codex_fd, codex_catalog_path = tempfile.mkstemp(suffix=".json")
 with os.fdopen(codex_fd, "w") as fh:
@@ -476,15 +476,15 @@ def write_agent(filename, name, model, generated_by=None):
 
 write_agent("ocx-claude-sonnet-5.md", "ocx-claude-sonnet-5",
            "claude-ocx-cursor--claude-sonnet-5", generated_by="opencodex")
-write_agent("claude-opus-5-5.md", "claude-opus-5-5", "claude-opus-5-5")
+write_agent("claude-opus-5-6.md", "claude-opus-5-6", "claude-opus-5-6")
 
 _agents = pricing.read_agent_definitions(_agents_dir)
 check("agent definitions resolve their model through the registry",
-           sorted(_agents), ["claude-opus-5-5", "ocx-claude-sonnet-5"])
+           sorted(_agents), ["claude-opus-5-6", "ocx-claude-sonnet-5"])
 check("an opencodex-generated agent is marked as such",
            _agents["ocx-claude-sonnet-5"]["generated_by"], "opencodex")
 check("a hand-written agent has no generator marker",
-           _agents["claude-opus-5-5"]["generated_by"], None)
+           _agents["claude-opus-5-6"]["generated_by"], None)
 
 _shipped_registry = pricing.Registry(shipped)
 _agent_index = pricing.index_agents_by_model(_agents, _shipped_registry)
@@ -506,9 +506,9 @@ check("an ocx-cursor model with NO agent definition is not reachable",
 # the built-in general-purpose agent, whose system prompt a bare definition
 # would replace.
 check("case 1: an undrifted alias wins over an agent definition named for the id",
-           pricing.spawn_field("claude-opus-5-5", "claude-opus", "claude-code",
+           pricing.spawn_field("claude-opus-5-6", "claude-opus", "claude-code",
                                _shipped_registry, _agent_index)["spawn"],
-           {"kind": "alias", "value": "opus", "alias_table": "2026-11-19", "route": "anthropic"})
+           {"kind": "alias", "value": "opus", "alias_table": "2026-12-28", "route": "anthropic"})
 
 # Ruling (a)'s falsification: `claude-sonnet-5` prices on `anthropic`. Its
 # only agent definition here (`ocx-claude-sonnet-5`) is on `ocx-cursor` -- a
@@ -528,7 +528,7 @@ _sonnet = pricing.spawn_field("claude-sonnet-5", "claude-sonnet", "claude-code",
 check("ruling (a): spawn stays on the priced route (alias, not the ocx-cursor bridge)",
            _sonnet["spawn"],
            {"kind": "error", "route": "anthropic",
-            "error": "alias 'sonnet' drifted to 'claude-sonnet-5-5', not 'claude-sonnet-5'"})
+            "error": "alias 'sonnet' drifted to 'claude-sonnet-5-6', not 'claude-sonnet-5'"})
 check("ruling (a): the ocx-cursor bridge is demoted to a `via` alternative",
            [(entry["route"], entry["value"]) for entry in _sonnet["via"]],
            [("ocx-cursor", "ocx-claude-sonnet-5")])
@@ -538,8 +538,8 @@ check("ruling (a): the `via` alternative carries its own route's price",
 check("case 3: an undrifted alias, on the model's native route",
            pricing.spawn_field("claude-haiku-5-5", "claude-haiku", "claude-code",
                                _shipped_registry, {})["spawn"],
-           {"kind": "alias", "value": "haiku", "alias_table": "2026-11-19", "route": "anthropic"})
-# The shipped alias table's `opus` points at the current `claude-opus-5-5`,
+           {"kind": "alias", "value": "haiku", "alias_table": "2026-12-28", "route": "anthropic"})
+# The shipped alias table's `opus` points at the current `claude-opus-5-6`,
 # so for last generation's `claude-opus-4-8` the alias has drifted. A spawn
 # field must refuse that alias, not guess it -- unless an agent definition
 # named for the id can pin it instead.

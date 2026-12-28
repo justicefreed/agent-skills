@@ -110,10 +110,10 @@ being tested against — is in `rungs.md` and `cost.md`. What orchestration adds
   saving is in the *model*, not the dial. Reach for the model rung first. `effort` is a catalogue
   policy level, not permission to omit a provider setting: where the selected model declares an
   option map, `open` resolves and the spawn guard requires its concrete `thinkingOptionId`. For
-  example, Sonnet 5.5 economy work resolves to `medium` (`default`), a verifier to `low`, a Haiku 5.5
+  example, Sonnet 5.6 economy work resolves to `medium` (`default`), a verifier to `low`, a Haiku 5.5
   front desk to `low`, and `high` only through a justified above-default escalation — multi-file changes,
-  analytical documents, reports. The map's `default` is `medium` even though Sonnet 5.5's provider
-  default is `high`.
+  analytical documents, reports. The map's `default` of `medium` is also Sonnet 5.6's provider
+  default.
 
 If you find yourself wanting `advanced`, the frontier model, or an above-default effort dial as a
 *starting point*, that is a signal the **brief** is underspecified — fixing the brief is cheaper and

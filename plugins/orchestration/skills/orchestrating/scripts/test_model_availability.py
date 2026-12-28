@@ -45,20 +45,20 @@ managed = root / "managed"
 claude = root / "claude"
 paseo = root / "paseo"
 write(managed / "managed-settings.json", {
-    "availableModels": ["claude-sonnet-5-5"],
+    "availableModels": ["claude-sonnet-5-6"],
     "availableModelsMatch": "exact",
     "deniedModels": ["claude-opus-5"],
 })
 write(paseo / "config.json", {"agents": {"providers": {"claude": {
     "models": [
-        {"id": "claude-sonnet-5-5", "label": "Sonnet 5.5",
+        {"id": "claude-sonnet-5-6", "label": "Sonnet 5.6",
          "thinkingOptions": ["low", "medium", "high"]},
-        {"id": "claude-opus-5-5", "label": "Opus 5.5"},
+        {"id": "claude-opus-5-6", "label": "Opus 5.6"},
     ],
     # The same id only changes its presentation; it must not become a second
     # allowed model. Plain strings remain accepted for older configurations.
     "additionalModels": [
-        {"id": "claude-opus-5-5", "label": "Opus 5.5 (preferred)"},
+        {"id": "claude-opus-5-6", "label": "Opus 5.6 (preferred)"},
         "claude-haiku-5-5",
     ],
 }}}})
@@ -66,13 +66,13 @@ policy = availability.policy(environ={"CLAUDE_CONFIG_DIR": str(claude)},
                              managed_root=managed, paseo_home=paseo)
 claude_code_only = dict(policy, paseo=None)
 check("exact availableModels retains a dated spelling",
-      availability.allowed("claude-sonnet-5-5-20260101", claude_code_only)[0], True)
+      availability.allowed("claude-sonnet-5-6-20260101", claude_code_only)[0], True)
 check("exact availableModels rejects another minor",
-      availability.allowed("claude-sonnet-5-6", claude_code_only)[0], False)
+      availability.allowed("claude-sonnet-5-5", claude_code_only)[0], False)
 check("managed deniedModels blocks later minor versions",
-      availability.allowed("claude-opus-5-5", policy)[1], "Claude Code availableModels")
+      availability.allowed("claude-opus-5-6", policy)[1], "Claude Code availableModels")
 check("Paseo ProviderProfileModel object id permits its model",
-      availability.allowed("claude-sonnet-5-5", policy)[0], True)
+      availability.allowed("claude-sonnet-5-6", policy)[0], True)
 
 # The prior check proves availableModels.  With the allowlist broadened, a
 # managed denial itself makes the candidate go red; this is the regression
@@ -84,32 +84,32 @@ write(managed / "managed-settings.json", {
 policy = availability.policy(environ={"CLAUDE_CONFIG_DIR": str(claude)},
                              managed_root=managed, paseo_home=paseo)
 check("a managed deniedModels fixture blocks the recommended Opus",
-      availability.allowed("claude-opus-5-5", policy)[1], "Claude Code deniedModels")
+      availability.allowed("claude-opus-5-6", policy)[1], "Claude Code deniedModels")
 policy_without_claude_allowlist = dict(policy, available=None, denied=[])
 check("Paseo static list is also enforced",
       availability.allowed("claude-fable-5-2", policy_without_claude_allowlist)[1],
       "Paseo agents.providers.claude.models")
 check("a Paseo additionalModels relabel does not duplicate its id",
-      policy["paseo"].count("claude-opus-5-5"), 1)
+      policy["paseo"].count("claude-opus-5-6"), 1)
 
 unrestricted = availability.policy(environ={"CLAUDE_CONFIG_DIR": str(root / "empty")},
                                    managed_root=root / "none", paseo_home=root / "none-paseo")
 check("absent configuration allows every Claude model",
-      availability.allowed("claude-opus-5-5", unrestricted)[0], True)
+      availability.allowed("claude-opus-5-6", unrestricted)[0], True)
 
 original = orch.availability_for
 try:
     orch.availability_for = lambda repo: policy
     rows = orch.rung_models("advanced", availability=policy)
     check("availability filtering drops a disallowed Claude recommendation",
-          "claude-opus-5-5" in [row["model"] for row in rows], False)
+          "claude-opus-5-6" in [row["model"] for row in rows], False)
 
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = orch.main(["models", "check"])
     check("models check returns nonzero for a disallowed recommendation", code, 1)
     check("models check identifies the rung and model",
-          "advanced claude-opus-5-5" in out.getvalue(), True)
+          "advanced claude-opus-5-6" in out.getvalue(), True)
 finally:
     orch.availability_for = original
 

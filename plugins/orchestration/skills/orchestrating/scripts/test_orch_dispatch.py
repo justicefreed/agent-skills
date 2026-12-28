@@ -127,9 +127,9 @@ check_same("an implementer with no model starts at economy",
 check_same("and at the archetype's relative effort",
            entry(root, e_impl)["effort"], "default")
 check_true("open resolves the rung to exact models",
-           "claude-sonnet-5-5" in entry(root, e_impl)["resolved_models"])
-check_same("Sonnet 5.5's economy policy resolves to medium thinking",
-           entry(root, e_impl)["resolved_thinking_options"].get("claude-sonnet-5-5"),
+           "claude-sonnet-5-6" in entry(root, e_impl)["resolved_models"])
+check_same("Sonnet 5.6's economy policy resolves to medium thinking",
+           entry(root, e_impl)["resolved_thinking_options"].get("claude-sonnet-5-6"),
            "medium")
 check_same("an unannotated lane receives a persisted bounded contract",
            entry(root, e_impl)["limits"],
@@ -137,9 +137,9 @@ check_same("an unannotated lane receives a persisted bounded contract",
             "max_cost_usd": 8.0, "checkpoint_every_calls": 20,
             "slice_id": "unsliced", "read_set": [], "write_set": []})
 check_true("open prints the models and the label to spawn with",
-           "claude-sonnet-5-5" in err and '"orch_entry": "%s"' % e_impl in err)
+           "claude-sonnet-5-6" in err and '"orch_entry": "%s"' % e_impl in err)
 check_true("the resolution never offers a model above the rung",
-           "claude-opus-5-5" not in entry(root, e_impl)["resolved_models"])
+           "claude-opus-5-6" not in entry(root, e_impl)["resolved_models"])
 
 code, out, err = run(root, "open", "--brief",
                      write_brief(root, "copied.md", archetype="implementer",
@@ -175,7 +175,7 @@ code, out, err = run(root, "open", "--brief", brief_wide, "--model-reason",
 e_wide = out.strip()
 check_same("a pre-dispatch escalation with named evidence opens", code, 0)
 check_true("it resolves to advanced models only",
-           entry(root, e_wide)["resolved_models"][0] == "claude-opus-5-5")
+           entry(root, e_wide)["resolved_models"][0] == "claude-opus-5-6")
 repo_key, _, _ = orch.repo_identity(root)
 program = orch.resolve_program(repo_key, None)
 log = orch.load_escalations(repo_key, program)
@@ -219,7 +219,7 @@ check_same("a reviewer excludes the author's whole lineage",
 check_true("and still resolves at economy", "gpt-5.6-terra" in rev["resolved_models"])
 
 hook(root, "mcp__paseo__create_agent",
-     {"title": "w", "initialPrompt": "go", "provider": "claude/claude-sonnet-5-5",
+     {"title": "w", "initialPrompt": "go", "provider": "claude/claude-sonnet-5-6",
       "labels": {"orch_entry": e_impl},
       "settings": {"modeId": "auto", "thinkingOptionId": "medium"}})
 code, out, err = run(root, "open", "--brief",
@@ -258,7 +258,7 @@ code, out, err = run(root2, "escalate", e1, "--to", "advanced", "--scope", "atte
                      "--evidence", "entry:%s" % e1)
 check_same("an attempt-scope escalation records", code, 0)
 check_same("and re-resolves the lane's models to the new rung",
-           entry(root2, e1)["resolved_models"][0], "claude-opus-5-5")
+           entry(root2, e1)["resolved_models"][0], "claude-opus-5-6")
 code, out, err = run(root2, "open", "--brief",
                      write_brief(root2, "lane.md", archetype="implementer", model="advanced"))
 check_true("an attempt-scope escalation does not carry to a fresh lane",
@@ -283,14 +283,14 @@ spawn = {"title": "w", "initialPrompt": "go", "settings": {"modeId": "auto"}}
 
 check_true("an unlabelled spawn is refused while an entry is pending",
            denied(hook(root3, "mcp__paseo__create_agent",
-                       dict(spawn, provider="claude/claude-sonnet-5-5"))))
+                       dict(spawn, provider="claude/claude-sonnet-5-6"))))
 check_same("an agent labelled as not a lane is allowed",
            hook(root3, "mcp__paseo__create_agent",
-                dict(spawn, provider="claude/claude-opus-5-5",
+                dict(spawn, provider="claude/claude-opus-5-6",
                      labels={"orch_entry": "none"})), None)
 check_true("the provider default for an economy lane is refused",
            denied(hook(root3, "mcp__paseo__create_agent",
-                       dict(spawn, provider="claude/claude-opus-5-5",
+                       dict(spawn, provider="claude/claude-opus-5-6",
                             labels={"orch_entry": e3}))))
 check_true("an alias is refused, because what it names drifts",
            denied(hook(root3, "mcp__paseo__create_agent",
@@ -298,35 +298,35 @@ check_true("an alias is refused, because what it names drifts",
 check_true("a spawn with no mode is refused",
            denied(hook(root3, "mcp__paseo__create_agent",
                        {"title": "w", "initialPrompt": "go",
-                        "provider": "claude/claude-sonnet-5-5",
+                        "provider": "claude/claude-sonnet-5-6",
                         "labels": {"orch_entry": e3}})))
-check_true("Sonnet 5.5 without its resolved medium effort is refused",
+check_true("Sonnet 5.6 without its resolved medium effort is refused",
            denied(hook(root3, "mcp__paseo__create_agent",
-                       dict(spawn, provider="claude/claude-sonnet-5-5",
+                       dict(spawn, provider="claude/claude-sonnet-5-6",
                             labels={"orch_entry": e3}))))
-check_true("Sonnet 5.5 at provider-default high is refused for economy work",
+check_true("Sonnet 5.6 at provider-default high is refused for economy work",
            denied(hook(root3, "mcp__paseo__create_agent",
-                       dict(spawn, provider="claude/claude-sonnet-5-5",
+                       dict(spawn, provider="claude/claude-sonnet-5-6",
                             labels={"orch_entry": e3},
                             settings={"modeId": "auto", "thinkingOptionId": "high"}))))
 check_true("a long-context variant is refused without its escalation",
            denied(hook(root3, "mcp__paseo__create_agent",
-                       dict(spawn, provider="claude/claude-sonnet-5-5[1m]",
+                       dict(spawn, provider="claude/claude-sonnet-5-6[1m]",
                             labels={"orch_entry": e3}))))
 check_same("the resolved model, labelled, in the recorded mode, is allowed",
            hook(root3, "mcp__paseo__create_agent",
-                dict(spawn, provider="claude/claude-sonnet-5-5",
+                dict(spawn, provider="claude/claude-sonnet-5-6",
                     labels={"orch_entry": e3},
                     settings={"modeId": "auto", "thinkingOptionId": "medium"})), None)
 check_same("and what was spawned is recorded on the entry",
-           entry(root3, e3)["spawned_model"], "claude-sonnet-5-5")
+           entry(root3, e3)["spawned_model"], "claude-sonnet-5-6")
 
 run(root3, "update", e3, "--agent-id", "agent-3")
 run(root3, "escalate", e3, "--effort", "above-default", "--scope", "attempt",
     "--reason", "the first pass cannot establish the required invariant",
     "--evidence", "entry:%s" % e3)
 check_same("a justified Sonnet effort escalation resolves to high",
-           entry(root3, e3)["resolved_thinking_options"].get("claude-sonnet-5-5"),
+           entry(root3, e3)["resolved_thinking_options"].get("claude-sonnet-5-6"),
            "high")
 check_true("a RETUNE cannot leave Sonnet at medium after its high escalation",
            denied(hook(root3, "mcp__paseo__update_agent",
@@ -342,12 +342,12 @@ check_true("a RETUNE that clears the model onto the provider default is refused"
            denied(_cleared) and "provider default" in _cleared["permissionDecisionReason"])
 check_true("a RETUNE above the recorded rung is refused",
            denied(hook(root3, "mcp__paseo__update_agent",
-                       {"agentId": "agent-3", "settings": {"model": "claude-opus-5-5"}})))
+                       {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}})))
 run(root3, "escalate", e3, "--to", "advanced", "--scope", "attempt",
     "--reason", "guard cannot be made to go red", "--evidence", "entry:%s" % e3)
 check_same("after `orch escalate` the same RETUNE is allowed",
            hook(root3, "mcp__paseo__update_agent",
-                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-5"}}), None)
+                {"agentId": "agent-3", "settings": {"model": "claude-opus-5-6"}}), None)
 
 advice = [hook(root3, "mcp__paseo__send_agent_prompt",
                {"agentId": "agent-3", "prompt": "round"})
@@ -363,24 +363,24 @@ check_true("and the roster counts the rounds",
 e4 = run(root3, "open", "--brief", write_brief(root3, "o.md", archetype="doc-writer"))[1].strip()
 check_same("an override label lets a mismatched spawn through",
            hook(root3, "mcp__paseo__create_agent",
-                dict(spawn, provider="claude/claude-opus-5-5",
+                dict(spawn, provider="claude/claude-opus-5-6",
                      labels={"orch_entry": e4, "orch_override": "haiku is down"})), None)
 check_true("and the roster flags both the override and the mismatch",
            "SPAWN-OVERRIDE" in orch.entry_summary(entry(root3, e4))
-           and "TIER-MISMATCH:claude-opus-5-5" in orch.entry_summary(entry(root3, e4)))
+           and "TIER-MISMATCH:claude-opus-5-6" in orch.entry_summary(entry(root3, e4)))
 
 e5 = run(root3, "open", "--brief", write_brief(root3, "m.md", archetype="implementer"))[1].strip()
-run(root3, "update", e5, "--spawned-model", "claude-opus-5-5")
+run(root3, "update", e5, "--spawned-model", "claude-opus-5-6")
 check_true("--spawned-model records a spawn no hook saw, and the roster compares it",
-           "TIER-MISMATCH:claude-opus-5-5" in orch.entry_summary(entry(root3, e5)))
+           "TIER-MISMATCH:claude-opus-5-6" in orch.entry_summary(entry(root3, e5)))
 
 # --------------------------------------------------------------------------- #
 # 5. Claude Code's native subagents: no labels, so the entry rides in the prompt.
 # --------------------------------------------------------------------------- #
 
 _agents = tempfile.mkdtemp(prefix="orch-agents-")
-for _name, _model in (("claude-sonnet-5-5", "claude-sonnet-5-5"),
-                      ("claude-opus-5-5", "claude-opus-5-5"),
+for _name, _model in (("claude-sonnet-5-6", "claude-sonnet-5-6"),
+                      ("claude-opus-5-6", "claude-opus-5-6"),
                       ("inherits", "inherit")):
     with open(os.path.join(_agents, _name + ".md"), "w") as fh:
         fh.write('---\nname: "%s"\ndescription: "t"\nmodel: "%s"\n---\n' % (_name, _model))
@@ -401,7 +401,7 @@ try:
 
     marked = "orch_entry: %s\nDo the work in the brief." % e6
     check_true("a subagent naming no entry is refused while one is pending",
-               denied(agent(prompt="do the work", subagent_type="claude-sonnet-5-5")))
+               denied(agent(prompt="do the work", subagent_type="claude-sonnet-5-6")))
     check_same("a subagent marked `orch_entry: none` is allowed",
                agent(prompt="orch_entry: none\nlook something up"), None)
     _inherit = agent(prompt=marked)
@@ -412,14 +412,14 @@ try:
     check_true("an agent type that pins no model is refused the same way",
                denied(agent(prompt=marked, subagent_type="inherits")))
     check_true("an agent definition on the wrong rung is refused",
-               denied(agent(prompt=marked, subagent_type="claude-opus-5-5")))
+               denied(agent(prompt=marked, subagent_type="claude-opus-5-6")))
     check_true("the `opus` alias is refused for an economy lane",
                denied(agent(prompt=marked, model="opus")))
     check_same("the agent definition for the resolved model is allowed",
-               agent(prompt=marked, subagent_type="claude-sonnet-5-5"), None)
+               agent(prompt=marked, subagent_type="claude-sonnet-5-6"), None)
     check_same("and the spawn is recorded, via the Agent tool",
                (entry(root4, e6)["spawned_model"], entry(root4, e6)["spawned_via"]),
-               ("claude-sonnet-5-5", "agent-tool"))
+               ("claude-sonnet-5-6", "agent-tool"))
     check_same("a spawned lane no longer counts as pending for the next subagent",
                hook(root4, "Agent", {"description": "x", "prompt": "unrelated"}), None)
 
@@ -427,7 +427,7 @@ try:
              write_brief(root4, "b.md", archetype="implementer"))[1].strip()
     check_same("an override line in the prompt lets a mismatch through",
                agent(prompt="orch_entry: %s\norch_override: sonnet quota is out\ngo" % e7,
-                     subagent_type="claude-opus-5-5"), None)
+                     subagent_type="claude-opus-5-6"), None)
     check_true("and the roster shows it",
                "SPAWN-OVERRIDE" in orch.entry_summary(entry(root4, e7)))
 finally:
@@ -456,7 +456,7 @@ program3 = orch.resolve_program(repo_key3, None)
 with open(orch.tracker_path(repo_key3, program3, "root"), "w") as fh:
     fh.write("{not json")
 orch._HOOK_PAYLOAD = {"tool_name": "mcp__paseo__create_agent", "cwd": root3,
-                      "tool_input": dict(spawn, provider="claude/claude-opus-5-5",
+                      "tool_input": dict(spawn, provider="claude/claude-opus-5-6",
                                          labels={"orch_entry": e3})}
 orch._HOOK_PAYLOAD_READ = True
 try:
@@ -474,16 +474,16 @@ if FAILURES:
 _paseo = tempfile.mkdtemp(prefix="paseo-home-")
 os.makedirs(os.path.join(_paseo, "agents", "ws"))
 with open(os.path.join(_paseo, "agents", "ws", "agent-rt.json"), "w") as fh:
-    json.dump({"config": {"model": "claude-sonnet-5-5"},
-               "runtimeInfo": {"model": "claude-opus-5-5"}}, fh)
+    json.dump({"config": {"model": "claude-sonnet-5-6"},
+               "runtimeInfo": {"model": "claude-opus-5-6"}}, fh)
 os.environ["PASEO_HOME"] = _paseo
 _rt = {"status": "pending", "agent_id": "agent-rt", "mode": "auto",
-       "resolved_models": ["claude-sonnet-5-5"]}
+       "resolved_models": ["claude-sonnet-5-6"]}
 check_true("a lane running another model than planned is flagged",
-           "RUNTIME-MISMATCH:claude-opus-5-5" in orch.entry_flags(_rt))
+           "RUNTIME-MISMATCH:claude-opus-5-6" in orch.entry_flags(_rt))
 check_true("a lane running the planned model is not",
            not any(f.startswith("RUNTIME-MISMATCH") for f in
-                   orch.entry_flags(dict(_rt, resolved_models=["claude-opus-5-5"]))))
+                   orch.entry_flags(dict(_rt, resolved_models=["claude-opus-5-6"]))))
 check_true("no Paseo record, no flag",
            not any(f.startswith("RUNTIME-MISMATCH") for f in
                    orch.entry_flags(dict(_rt, agent_id="missing"))))

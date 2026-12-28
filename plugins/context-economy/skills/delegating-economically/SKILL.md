@@ -87,7 +87,7 @@ an escalation — in `references/rungs.md`. Before dispatch, run
 that policy with the harness's live catalog and get exact spawnable model slugs.
 
 **Recommendations are canonical ids; aliases are input only.** `spend models`
-names the provider's own API id (`claude-sonnet-5`, `claude-opus-5-5`), never a
+names the provider's own API id (`claude-sonnet-5-6`, `claude-opus-5-6`), never a
 Cursor slug or a short alias like `sonnet`. Under Claude Code it also names a
 `spawn` field — an agent definition or, failing that, an alias, but only when
 the alias table still points at that exact id — because a short name accepted

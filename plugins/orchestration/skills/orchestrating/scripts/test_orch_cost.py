@@ -179,14 +179,21 @@ _superseded = transcript([model_row("claude-opus-5", _recent)])
 code, out, err = run(None, "model", "check", "--transcript", _superseded)
 check_same("a superseded model reports in text format", code, 0)
 check_true("naming the preferred sibling",
-           "claude-opus-5-5" in out and "superseded" in out)
+           "claude-opus-5-6" in out and "superseded" in out)
+
+for _old, _new in (("claude-opus-5-5", "claude-opus-5-6"),
+                   ("claude-sonnet-5-5", "claude-sonnet-5-6")):
+    code, out, err = run(None, "model", "check", "--transcript",
+                         transcript([model_row(_old, _recent)]))
+    check_true("a session on %s is sent to %s" % (_old, _new),
+               _new in out and "superseded" in out)
 
 _unknown = transcript([model_row("gpt-4o", _recent)])
 code, out, err = run(None, "model", "check", "--transcript", _unknown)
 check_true("a model outside the catalogue reports it cannot be checked",
            "not in the model catalogue" in out)
 
-_current = transcript([model_row("claude-sonnet-5-5", _recent)])
+_current = transcript([model_row("claude-sonnet-5-6", _recent)])
 code, out, err = hook_model_check(_current)
 check_same("a current model is silent in hook format", (code, out.strip()), (0, ""))
 code, out, err = run(None, "model", "check", "--transcript", _current)
