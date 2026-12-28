@@ -144,6 +144,26 @@
       "source": "https://docs.claude.com/en/docs/about-claude/models/overview"
     },
     {
+      "id": "gemini-4-carbon",
+      "provider": "google",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "id": "gemini-4-neon",
+      "provider": "google",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "provider": "google",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "id": "gemini-helium",
+      "provider": "google",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
       "id": "gemini-3.8-flash",
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing"
@@ -1276,6 +1296,66 @@
         "cache_write": null,
         "cache_read": "0.19",
         "output": "4.00"
+      },
+      "cache_semantics": {
+        "evidence": "documented",
+        "note": "Cursor shows a dash for cache write; unknown, not zero."
+      }
+    },
+    {
+      "route": "cursor",
+      "model": "gemini-4-carbon",
+      "source_id": "cursor-model-pricing-2026-12-28",
+      "rates": {
+        "input": "4.00",
+        "cache_write": null,
+        "cache_read": "0.20",
+        "output": "20.00"
+      },
+      "cache_semantics": {
+        "evidence": "documented",
+        "note": "Cursor shows a dash for cache write; unknown, not zero."
+      }
+    },
+    {
+      "route": "cursor",
+      "model": "gemini-4-neon",
+      "source_id": "cursor-model-pricing-2026-12-28",
+      "rates": {
+        "input": "3.00",
+        "cache_write": null,
+        "cache_read": "0.15",
+        "output": "15.00"
+      },
+      "cache_semantics": {
+        "evidence": "documented",
+        "note": "Cursor shows a dash for cache write; unknown, not zero."
+      }
+    },
+    {
+      "route": "cursor",
+      "model": "gemini-4-hydrogen",
+      "source_id": "cursor-model-pricing-2026-12-28",
+      "rates": {
+        "input": "1.50",
+        "cache_write": null,
+        "cache_read": "0.075",
+        "output": "7.50"
+      },
+      "cache_semantics": {
+        "evidence": "documented",
+        "note": "Cursor shows a dash for cache write; unknown, not zero."
+      }
+    },
+    {
+      "route": "cursor",
+      "model": "gemini-helium",
+      "source_id": "cursor-model-pricing-2026-12-28",
+      "rates": {
+        "input": "1.50",
+        "cache_write": null,
+        "cache_read": "0.075",
+        "output": "7.50"
       },
       "cache_semantics": {
         "evidence": "documented",

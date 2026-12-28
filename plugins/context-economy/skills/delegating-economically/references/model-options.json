@@ -11,7 +11,9 @@
       "gpt-6.1-terra"
     ],
     "advanced": [
-      "claude-opus-5-6"
+      "claude-opus-5-6",
+      "gpt-6.2-sol",
+      "gemini-4-neon"
     ],
     "frontier": [
       "claude-opus-5-6"
@@ -250,6 +252,16 @@
         "economy"
       ],
       "use": "economy tier: the preferred general-purpose anchor for scoped agent work"
+    },
+    {
+      "id": "gemini-4-neon",
+      "provider": "google",
+      "family": "gemini-neon",
+      "lineage": "gemini",
+      "rungs": [
+        "advanced"
+      ],
+      "use": "advanced tier: complex, interconnected work; an alternative to Opus and Sol, and independent of both the Claude and GPT lineages"
     },
     {
       "id": "gemini-3.1-pro-preview",

@@ -611,6 +611,18 @@ check_same("every rung offers only the newest GPT model of each size",
                    for row in spend.select_models(_shipped, _every_model, rung, "default")
                    if row["model"].startswith("gpt-")}),
            ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"])
+check_same("advanced ranks Opus, then Sol, then Neon",
+           [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default")][:3],
+           ["claude-opus-5-6", "gpt-6.2-sol", "gemini-4-neon"])
+check_same("an advanced review of Claude work goes to Sol, then Neon",
+           [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default", "claude-opus")][:2],
+           ["gpt-6.2-sol", "gemini-4-neon"])
+check_same("an advanced review of GPT work can go to Neon but not Sol",
+           [m in [row["model"] for row in spend.select_models(
+               _shipped, _every_model, "advanced", "default", "gpt-sol")]
+            for m in ("gemini-4-neon", "gpt-6.2-sol")], [True, False])
 for _name in ("gpt-5.6", "gpt-6.1", "gpt-terra", "gpt-6.1-terra", "gpt"):
     check_same("excluding %s excludes every GPT" % _name,
                spend.excluded_lineages(_shipped, _name), {"gpt"})
