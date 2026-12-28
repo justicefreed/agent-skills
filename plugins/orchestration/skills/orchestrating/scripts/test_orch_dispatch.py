@@ -216,7 +216,7 @@ code, out, err = run(root, "open", "--brief",
 rev = entry(root, out.strip())
 check_same("a reviewer excludes the author's whole lineage",
            [m for m in rev["resolved_models"] if m.startswith("claude-")], [])
-check_true("and still resolves at economy", "gpt-5.6-terra" in rev["resolved_models"])
+check_true("and still resolves at economy", "gpt-6.1-terra" in rev["resolved_models"])
 
 hook(root, "mcp__paseo__create_agent",
      {"title": "w", "initialPrompt": "go", "provider": "claude/claude-sonnet-5-6",

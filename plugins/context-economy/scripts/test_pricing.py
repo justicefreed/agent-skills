@@ -362,9 +362,9 @@ with os.fdopen(catalog_fd, "w") as fh:
     json.dump({"models": [
         {"slug": "cursor/claude-sonnet-5", "supported_reasoning_levels": [{"effort": "medium"}]},
         {"slug": "cursor/claude-4.6-sonnet", "supported_reasoning_levels": [{"effort": "medium"}]},
-        {"slug": "claude-ocx-cursor--gpt-5.6-terra",
+        {"slug": "claude-ocx-cursor--gpt-6.1-terra",
          "supported_reasoning_levels": [{"effort": "medium"}]},
-        {"slug": "gpt-5.6-luna", "supported_reasoning_levels": [{"effort": "low"}]},
+        {"slug": "gpt-6-luna", "supported_reasoning_levels": [{"effort": "low"}]},
         {"slug": "cursor/gemini-3.1-pro", "supported_reasoning_levels": [{"effort": "medium"}]},
     ]}, fh)
 outputs = {

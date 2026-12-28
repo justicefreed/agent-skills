@@ -4,11 +4,11 @@
   "preferences": {
     "minimal": [
       "claude-haiku-5-5",
-      "gpt-5.6-luna"
+      "gpt-6-luna"
     ],
     "economy": [
       "claude-sonnet-5-6",
-      "gpt-5.6-terra"
+      "gpt-6.1-terra"
     ],
     "advanced": [
       "claude-opus-5-6"
@@ -114,7 +114,16 @@
     {
       "id": "gpt-5.6-luna",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-luna",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6 Luna costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6-luna"
+    },
+    {
+      "id": "gpt-6-luna",
+      "provider": "openai",
+      "family": "gpt-luna",
       "lineage": "gpt",
       "rungs": [
         "minimal",
@@ -226,7 +235,16 @@
     {
       "id": "gpt-5.6-terra",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-terra",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6.1 Terra costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6.1-terra"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "family": "gpt-terra",
       "lineage": "gpt",
       "rungs": [
         "economy"
@@ -256,7 +274,16 @@
     {
       "id": "gpt-5.6-sol",
       "provider": "openai",
-      "family": "gpt-5.6",
+      "family": "gpt-sol",
+      "lineage": "gpt",
+      "rungs": [],
+      "use": "superseded: GPT-6.2 Sol costs half as much or less at every rate; reached only on an explicit request naming it",
+      "superseded_by": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "provider": "openai",
+      "family": "gpt-sol",
       "lineage": "gpt",
       "rungs": [
         "advanced",

@@ -10,6 +10,7 @@ one that fails, because its output still gets used.
 No test framework, matching the plugin: one file, standard library only.
 """
 
+import copy
 import importlib.util
 import json
 import os
@@ -103,6 +104,9 @@ check_same("cursor's untiered write covers both buckets for Fable 5.1",
 check_same("anthropic Fable 5.1 keeps its 1h tier",
            spend.rate_for("claude-fable-5-1", RATES),
            rate(i=10.0, o=50.0, w5=12.5, w1=20.0, r=0.25))
+check_same("gpt-5.6-sol bills at OpenAI's standard price, not the ended promotion",
+           {k: v for k, v in RATES.rows[("openai", "gpt-5.6-sol")].items()
+            if k in ("in", "out")}, {"in": 5.0, "out": 30.0})
 check_same("ocx-cursor bills from cursor's row",
            spend.rate_for("claude-ocx-cursor--gpt-5.6-terra", RATES),
            rate(i=2.0, o=12.0, w5=2.5, w1=2.5, r=0.2))
@@ -112,9 +116,11 @@ check_same("cursor route name maps to its canonical id",
            RATES.lookup("cursor/gemini-3.1-pro")["model"], "gemini-3.1-pro-preview")
 check_same("cursor dash stays null, not zero",
            spend.rate_for("cursor/composer-2.5", RATES)["cache_write"], None)
+_gap = copy.deepcopy(RATES)
+del _gap.rows[("cursor", "claude-opus-5")]
 check_same("a model with no route rate is unpriced, with a reason",
-           (spend.rate_for("cursor/claude-opus-5", RATES),
-            RATES.lookup("cursor/claude-opus-5")["reason"]),
+           (spend.rate_for("cursor/claude-opus-5", _gap),
+            _gap.lookup("cursor/claude-opus-5")["reason"]),
            (None, "no cursor rate for claude-opus-5"))
 check_same("an unknown model is unpriced, never defaulted",
            spend.rate_for("provider/notopus-model", RATES), None)
@@ -245,7 +251,7 @@ _mixed = spend.read_usage(transcript([
     call("e1", **write(M, ephemeral_1h=M)),
     model_call("e2", "cursor/claude-opus-5", **write(M)),
     model_call("e3", "<synthetic>", **write(M)),
-]), RATES)
+]), _gap)
 check("unpriced call's cost is excluded", _mixed["cost"], 10.0)
 check_same("unpriced call is reported with count and reason", _mixed["unpriced"],
            {"cursor/claude-opus-5": {"calls": 1, "reason": "no cursor rate for claude-opus-5"}})
@@ -589,7 +595,7 @@ _every_model = [{"slug": row["id"], "default_reasoning_level": "medium",
 check_same("frontier selects only the designated models",
            sorted(row["model"] for row in spend.select_models(
                _shipped, _every_model, "frontier", "default")),
-           ["claude-opus-5-6", "gpt-5.6-sol"])
+           ["claude-opus-5-6", "gpt-6.2-sol"])
 check_same("no rung selects the off-ladder frontier model",
            [rung for rung in spend.MODEL_RUNGS
             if "claude-fable-5-2" in [row["model"] for row in spend.select_models(
@@ -600,6 +606,16 @@ check_same("every rung offers only the newest Claude model of each family",
                    for row in spend.select_models(_shipped, _every_model, rung, "default")
                    if row["model"].startswith("claude-")}),
            ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])
+check_same("every rung offers only the newest GPT model of each size",
+           sorted({row["model"] for rung in spend.MODEL_RUNGS
+                   for row in spend.select_models(_shipped, _every_model, rung, "default")
+                   if row["model"].startswith("gpt-")}),
+           ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"])
+for _name in ("gpt-5.6", "gpt-6.1", "gpt-terra", "gpt-6.1-terra", "gpt"):
+    check_same("excluding %s excludes every GPT" % _name,
+               spend.excluded_lineages(_shipped, _name), {"gpt"})
+check_same("a generation prefix does not match a longer version",
+           spend.excluded_lineages(_shipped, "gpt-5"), {"gpt-5"})
 
 # Every "second pair of eyes" is one reviewer archetype: the old names resolve
 # to it, so a brief written against any of them gets the same rung and family
@@ -628,7 +644,7 @@ check_same("verifier effort is one below the model's default",
 
 _review_catalog = transcript([])
 with open(_review_catalog, "w") as fh:
-    json.dump({"models": [{"slug": "claude-sonnet-5-6"}, {"slug": "gpt-5.6-terra"}]}, fh)
+    json.dump({"models": [{"slug": "claude-sonnet-5-6"}, {"slug": "gpt-6.1-terra"}]}, fh)
 
 
 def _spend_models(*argv):
@@ -656,7 +672,7 @@ check_same("excluding a family excludes its whole lineage",
 _contrast = _spend_models("--archetype", "reviewer", "--exclude-family", "claude-opus")
 check_same("reviewer resolves to a different family from the author",
            [row["model"] for row in json.loads(_contrast.stdout)["models"]],
-           ["gpt-5.6-terra"])
+           ["gpt-6.1-terra"])
 _waived = _spend_models("--archetype", "reviewer", "--same-family-ok", "only claude reachable")
 check_same("--same-family-ok waives the family rule and records why",
            json.loads(_waived.stdout)["same_family_ok"], "only claude reachable")
